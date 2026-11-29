@@ -1509,7 +1509,7 @@
         <div class="logo-area">
           <span class="logo-badge">PWA</span>
           <span class="app-title">LoLDB</span>
-          <span class="patch-badge" id="patchBadge" title="タップして更新履歴を表示">Patch 16.23 / v2.8.11 ℹ️</span>
+          <span class="patch-badge" id="patchBadge" title="タップして更新履歴を表示">Patch 16.23 / v2.8.12 ℹ️</span>
         </div>
       </div>
       <nav class="main-nav">
@@ -1647,6 +1647,15 @@
       </div>
       <div class="modal-body">
         <div class="changelog-list">
+          <div class="changelog-item">
+            <div class="changelog-header">
+              <span class="changelog-ver">⚔️ v2.8.12</span>
+              <span class="changelog-date">2026-11-29</span>
+            </div>
+            <ul class="changelog-ul">
+              <li>【wiki 再取得の失敗で成功済みの抜粋を消さない】Antigravity レビュー（重要度「高」、中へ格下げ）を反映。refresh_wiki.py で一時的な通信失敗のとき、前回取得できた wiki_info を失敗の記録で上書きせず、報告書に失敗として残す。失敗が1件でもあれば --retry-failed を案内して終了コード1で終わる。回帰テスト追加、テスト115件合格（コミット 67f5ca3）。</li>
+            </ul>
+          </div>
           <div class="changelog-item">
             <div class="changelog-header">
               <span class="changelog-ver">⚔️ v2.8.11</span>
