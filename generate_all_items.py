@@ -80,7 +80,9 @@ def determine_categories(item_name, desc_text, stats_list, tags, stats):
         stats.get('FlatArmorMod', 0) > 0 or
         stats.get('FlatSpellBlockMod', 0) > 0 or
         stats.get('FlatHPPoolMod', 0) > 0 or
-        any(k in clean_stats_str for k in ['物理防御', '魔法防御', '体力', '行動妨害耐性', '基本体力自動回復'])
+        # 「物理防御貫通」「魔法防御貫通」は攻撃側の能力なので、防御の上昇として数えない
+        re.search(r'(?:物理|魔法)防御(?!貫通)', clean_stats_str) is not None or
+        any(k in clean_stats_str for k in ['体力', '行動妨害耐性', '基本体力自動回復'])
     )
     has_tank_tag = any(t in tags for t in ['Armor', 'SpellBlock', 'Health', 'HealthRegen', 'Tenacity'])
     if has_tank_stat or has_tank_tag:

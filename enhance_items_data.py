@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from tqdm import tqdm
 
@@ -34,7 +35,9 @@ def analyze_stat_tags(item):
         tags.add("AS")
 
     # AR (物理防御)
-    if stats.get("FlatArmorMod", 0) > 0 or "物理防御" in summary or "armor" in text:
+    # 「物理防御貫通」（armor penetration）は物理防御の上昇ではない
+    if (stats.get("FlatArmorMod", 0) > 0 or re.search(r"物理防御(?!貫通)", summary)
+            or re.search(r"armor(?! pen)", text)):
         tags.add("AR")
 
     # MR (魔法耐性)
