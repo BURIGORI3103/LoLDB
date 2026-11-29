@@ -3,6 +3,7 @@ import json
 import argparse
 import html as html_module
 import re
+import sys
 import time
 import urllib.parse
 import urllib.request
@@ -143,7 +144,12 @@ def run():
             path = Path(target)
             data = json.loads(path.read_text(encoding="utf-8"))
             data["name"] = name
-            data["wiki_info"] = result
+            existing = data.get("wiki_info") or {}
+            if result.get("status") == "failed" and existing.get("status") == "success":
+                # 一時的な通信失敗で、前回取得できた抜粋を失敗の記録で消さない（報告書には失敗として残す）
+                result["kept_previous_fetched_at"] = existing.get("fetched_at")
+            else:
+                data["wiki_info"] = result
             # 取得失敗を汎用文で成功に見せず、wiki原文抜粋は出典付きの独立欄に保持する。
             path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         report.append(result)
@@ -152,6 +158,9 @@ def run():
     (BASE / "docs/wiki_refresh_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     successes = sum(r["status"] == "success" for r in report)
     print(f"wiki再取得: 成功{successes}件、失敗{len(report)-successes}件", flush=True)
+    if successes < len(report):
+        print("失敗した分は --retry-failed で再取得してください（前回取得できた抜粋は残しています）。", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
