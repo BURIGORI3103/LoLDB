@@ -1509,7 +1509,7 @@
         <div class="logo-area">
           <span class="logo-badge">PWA</span>
           <span class="app-title">LoLDB</span>
-          <span class="patch-badge" id="patchBadge" title="タップして更新履歴を表示">Patch 16.23 / v2.8.14 ℹ️</span>
+          <span class="patch-badge" id="patchBadge" title="タップして更新履歴を表示">Patch 16.23 / v2.8.15 ℹ️</span>
         </div>
       </div>
       <nav class="main-nav">
@@ -1647,6 +1647,20 @@
       </div>
       <div class="modal-body">
         <div class="changelog-list">
+          <div class="changelog-item">
+            <div class="changelog-header">
+              <span class="changelog-ver">⚔️ v2.8.15</span>
+              <span class="changelog-date">2026-12-02</span>
+            </div>
+            <ul class="changelog-ul">
+              <li>【非公開の語を管理外ファイルへ移し、統合・復旧・監査補正の取り違えを防ぐ】Antigravity 全体レビュー（2026-12-02）#14 の補足と #17〜#19 に対応した。</li>
+              <li>#14 補足：公開ページから除く語（個人名など）を公開リポジトリに書かず、Git 管理外の一覧ファイルから読むようにした。隔離ビルドにも渡す。追跡ファイルにその語が含まれていないことをテストで確かめる。作業ルールの文書とレビュー記録の個人名・ユーザー名入りのパスも一般的な表記に置き換えた。</li>
+              <li>#17：統合・公式データ取得・アイテム生成を、実行したフォルダではなくプロジェクト直下を基準にした。親フォルダなどから復元を実行しても空振りしない。通常の統合は、中断した更新を確認なしに復元せず止まる。</li>
+              <li>#18：XO の配布が中断中かの確認を、配置先のパスとして比べるようにした（ドライブ名の大文字小文字の違いで素通りしない）。再開用データが壊れていれば読み飛ばさずに止める。</li>
+              <li>#19：wiki 相性欄の集計で参照URLの欠けた1体を取得失敗として報告する（例外終了しない）。監査補正はページの主役で本人のページか確かめ、攻略JSON・公式データも読み込んだ後の変更を確認してから反映する。</li>
+              <li>回帰テストを追加。unittest 全132件合格。</li>
+            </ul>
+          </div>
           <div class="changelog-item">
             <div class="changelog-header">
               <span class="changelog-ver">⚔️ v2.8.14</span>

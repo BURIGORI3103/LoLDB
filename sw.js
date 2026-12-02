@@ -1,7 +1,7 @@
-// LoLDBのHTML内容検証付き2層キャッシュ v2.8.14-ea88bb65
+// LoLDBのHTML内容検証付き2層キャッシュ v2.8.15-bb5fd81c
 const CACHE_PREFIX = 'loldb-';
-const CORE_CACHE = 'loldb-core-v2.8.14-ea88bb65';
-const HTML_HASH = 'ea88bb655df98cb2474e9444f37e97aca68d77c85a4a5ec0016a28455d9c52c8';
+const CORE_CACHE = 'loldb-core-v2.8.15-bb5fd81c';
+const HTML_HASH = 'bb5fd81c9d43eb7b5a07865937eb51b46aaec1a3fdd0f27d0bd31e44159de5c1';
 const IMAGE_CACHE = 'loldb-images-v1';
 const ASSETS_TO_CACHE = ['./index.html', './manifest.json', './icon.png', './icon-512.png'];
 
