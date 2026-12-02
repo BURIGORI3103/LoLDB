@@ -40,4 +40,11 @@ assert.equal(run('safeExternalUrl("javascript:alert(1)")'),'');
 assert.equal(run('safeImageUrl("https://evil.example/a.png")'),'icon.png');
 const before=timers.length;run('navigator.onLine=true; navigator.serviceWorker={}; navigator.connection={saveData:true}; prewarmChampionImages()');assert.equal(timers.length,before);
 run('navigator.connection={effectiveType:"2g"}; prewarmChampionImages()');assert.equal(timers.length,before);
-console.log('UI検証: 複合フィルター、公式名・通称・かな検索、履歴の戻る/進む、靴非表示、描画境界、先読み制限 OK');
+// 2026-12-02 レビュー #45：対面ガイドの行がデータにないチャンピオンを指しても、描画全体を止めない
+run('var savedAkali = CHAMPIONS.Akali; delete CHAMPIONS.Akali');node('pickSearch').value='';
+assert.doesNotThrow(()=>run('renderPickGuide()'));assert.match(node('pickCount').textContent,/対面を表示/);
+run('CHAMPIONS.Akali = savedAkali');
+// レシピのカードはキーボードで選べるボタン。画像 URL は組み立ててから検証する
+run('openItemDetail("3070")');assert.match(node('itemRecipeIntoList').innerHTML,/<button type="button" class="recipe-item-card"/);
+assert.doesNotMatch(node('itemRecipeIntoList').innerHTML,/<div class="recipe-item-info"/);
+console.log('UI検証: 複合フィルター、公式名・通称・かな検索、履歴の戻る/進む、靴非表示、描画境界、先読み制限、対面ガイドの欠けたデータ、レシピのボタン OK');

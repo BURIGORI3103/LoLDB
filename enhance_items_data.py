@@ -15,74 +15,37 @@ STARTUP_IDS = {
     "2003", "2031", "2033", "2055", "3340", "3364", "3363" # ポーション, ワード, レンズ
 }
 
+# ステータス一覧（stats_summary）の項目名とタグの対応。説明文の部分一致は使わない
+SUMMARY_TAGS = {
+    "攻撃力": "AD", "魔力": "AP", "攻撃速度": "AS", "物理防御": "AR", "魔法防御": "MR", "体力": "HP",
+    "スキルヘイスト": "AH", "クリティカル率": "CRIT", "移動速度": "MS", "脅威": "LETHALITY",
+    "物理防御貫通": "LETHALITY", "魔法防御貫通": "MAGICPEN", "ライフ スティール": "VAMP",
+    "ライフスティール": "VAMP", "オムニヴァンプ": "VAMP", "マナ": "MANA", "基本マナ自動回復": "MANA",
+    "基本体力自動回復": "HPREGEN",
+}
+STAT_TAGS = {
+    "FlatPhysicalDamageMod": "AD", "FlatMagicDamageMod": "AP", "PercentAttackSpeedMod": "AS",
+    "FlatArmorMod": "AR", "FlatSpellBlockMod": "MR", "FlatHPPoolMod": "HP", "FlatCritChanceMod": "CRIT",
+    "FlatMovementSpeedMod": "MS", "PercentMovementSpeedMod": "MS", "FlatMPPoolMod": "MANA",
+    "FlatHPRegenMod": "HPREGEN",
+}
+ENTRY = re.compile(r"^(.+?)\s*[+＋]\s*[0-9]")
+
+
 def analyze_stat_tags(item):
-    """アイテムのstatsとdescriptionから上昇ステータスタグを抽出"""
+    """アイテムの stats と、ステータス一覧（stats_summary）の項目名からタグを付ける。
+
+    説明文の部分一致は使わない（「クールダウン」「移動速度低下」などで誤って付くため）。
+    パッシブ効果だけで得られる値は対象外。
+    """
     stats = item.get("stats", {}) or {}
-    summary = item.get("stats_summary", "") or ""
-    desc = item.get("description", "") or ""
-    text = f"{summary} {desc}".lower()
+    tags = {tag for key, tag in STAT_TAGS.items() if (stats.get(key) or 0) > 0}
+    for part in (item.get("stats_summary", "") or "").split("|"):
+        match = ENTRY.match(part.strip())
+        if match and match.group(1) in SUMMARY_TAGS:
+            tags.add(SUMMARY_TAGS[match.group(1)])
+    return sorted(tags)
 
-    tags = set()
-
-    # AD (攻撃力)
-    if stats.get("FlatPhysicalDamageMod", 0) > 0 or "攻撃力" in summary or "attack damage" in text:
-        tags.add("AD")
-
-    # AP (魔力)
-    if stats.get("FlatMagicDamageMod", 0) > 0 or "魔力" in summary or "ability power" in text:
-        tags.add("AP")
-
-    # AS (攻撃速度)
-    if stats.get("PercentAttackSpeedMod", 0) > 0 or "攻撃速度" in summary or "attack speed" in text:
-        tags.add("AS")
-
-    # AR (物理防御)
-    # 「物理防御貫通」（armor penetration）は物理防御の上昇ではない
-    if (stats.get("FlatArmorMod", 0) > 0 or re.search(r"物理防御(?!貫通)", summary)
-            or re.search(r"armor(?! pen)", text)):
-        tags.add("AR")
-
-    # MR (魔法耐性)
-    if stats.get("FlatSpellBlockMod", 0) > 0 or "魔法耐性" in summary or "magic resist" in text:
-        tags.add("MR")
-
-    # HP (体力)
-    if stats.get("FlatHPPoolMod", 0) > 0 or "体力 +" in summary or "体力+" in summary or "最大体力" in summary:
-        tags.add("HP")
-
-    # AH (スキルヘイスト)
-    if "スキルヘイスト" in text or "ability haste" in text or "クールダウン" in text:
-        tags.add("AH")
-
-    # CRIT (クリティカル)
-    if stats.get("FlatCritChanceMod", 0) > 0 or "クリティカル" in text or "critical strike" in text:
-        tags.add("CRIT")
-
-    # MS (移動速度)
-    if stats.get("FlatMovementSpeedMod", 0) > 0 or stats.get("PercentMovementSpeedMod", 0) > 0 or "移動速度" in text:
-        tags.add("MS")
-
-    # LETHALITY (脅威 / 物理貫通)
-    if "脅威" in text or "物理防御貫通" in text or "lethality" in text or "armor penetration" in text:
-        tags.add("LETHALITY")
-
-    # MAGICPEN (魔法防御貫通)
-    if "魔法防御貫通" in text or "magic penetration" in text:
-        tags.add("MAGICPEN")
-
-    # VAMP (ライフスティール / オムニヴァンプ)
-    if "ライフスティール" in text or "オムニヴァンプ" in text or "吸血" in text or "life steal" in text:
-        tags.add("VAMP")
-
-    # MANA (マナ / マナ回復)
-    if stats.get("FlatMPPoolMod", 0) > 0 or "マナ" in summary or "基本マナ回復" in text:
-        tags.add("MANA")
-
-    # HPREGEN (体力回復)
-    if stats.get("FlatHPRegenMod", 0) > 0 or "基本体力回復" in text or "体力自動回復" in text:
-        tags.add("HPREGEN")
-
-    return sorted(list(tags))
 
 def main():
     items_path = ITEMS_JSON.resolve()

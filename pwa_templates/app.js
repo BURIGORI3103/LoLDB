@@ -395,7 +395,7 @@
       const curMatchups = roleSpecificData.matchups || c.matchups || {};
 
       function renderMatchupCard(m, isFav) {
-        const oppImg = `https://ddragon.leagueoflegends.com/cdn/${patch}/img/champion/${escapeHtml(m.champion_id)}.png`;
+        const oppImg = `https://ddragon.leagueoflegends.com/cdn/${patch}/img/champion/${m.champion_id}.png`;
         const oppName = escapeHtml(m.name || m.champion_id);
 
         // 1. 勝率バッジの抽出
@@ -768,17 +768,17 @@
           const fItem = ITEMS[fid];
           const fName = fItem ? fItem.name : `ID:${escapeHtml(fid)}`;
           const fPrice = fItem ? `${fItem.gold?.total || 0} G` : "無料";
-          const fImg = `https://ddragon.leagueoflegends.com/cdn/${patch}/img/item/${escapeHtml(fid)}.png`;
+          const fImg = `https://ddragon.leagueoflegends.com/cdn/${patch}/img/item/${fid}.png`;
           const fStats = fItem?.stats_summary ? `<span style="font-size:10px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(fItem.stats_summary)}</span>` : "";
           return `
-            <div class="recipe-item-card" data-recipe-id="${escapeHtml(fid)}" title="${escapeHtml(fName)} の詳細を表示">
+            <button type="button" class="recipe-item-card" data-recipe-id="${escapeHtml(fid)}" title="${escapeHtml(fName)} の詳細を表示">
               <img src="${safeImageUrl(fImg)}" alt="${escapeHtml(fName)}" onerror="this.src='icon.png';">
-              <div class="recipe-item-info">
+              <span class="recipe-item-info">
                 <span class="recipe-item-name">${escapeHtml(fName)}</span>
                 <span class="recipe-item-price">💰 ${escapeHtml(fPrice)}</span>
                 ${fStats}
-              </div>
-            </div>
+              </span>
+            </button>
           `;
         }).join("");
       } else {
@@ -793,17 +793,17 @@
           const iItem = ITEMS[iid];
           const iName = iItem ? iItem.name : `ID:${escapeHtml(iid)}`;
           const iPrice = iItem ? `${iItem.gold?.total || 0} G` : "無料";
-          const iImg = `https://ddragon.leagueoflegends.com/cdn/${patch}/img/item/${escapeHtml(iid)}.png`;
+          const iImg = `https://ddragon.leagueoflegends.com/cdn/${patch}/img/item/${iid}.png`;
           const iStats = iItem?.stats_summary ? `<span style="font-size:10px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(iItem.stats_summary)}</span>` : "";
           return `
-            <div class="recipe-item-card" data-recipe-id="${escapeHtml(iid)}" title="${escapeHtml(iName)} の詳細を表示">
+            <button type="button" class="recipe-item-card" data-recipe-id="${escapeHtml(iid)}" title="${escapeHtml(iName)} の詳細を表示">
               <img src="${safeImageUrl(iImg)}" alt="${escapeHtml(iName)}" onerror="this.src='icon.png';">
-              <div class="recipe-item-info">
+              <span class="recipe-item-info">
                 <span class="recipe-item-name">${escapeHtml(iName)}</span>
                 <span class="recipe-item-price">💰 ${escapeHtml(iPrice)}</span>
                 ${iStats}
-              </div>
-            </div>
+              </span>
+            </button>
           `;
         }).join("");
       } else {
@@ -987,7 +987,11 @@
     function renderPickGuide() {
       const query = document.getElementById("pickSearch").value.trim().toLocaleLowerCase();
       const normalizedQuery = query === "アックス" ? "ジャックス" : query;
-      const rows = pickRows.filter(row => (pickFilter === "すべて" || CHAMPIONS[row[1]]?.name === pickFilter) && [CHAMPIONS[row[0]]?.name, row[0], ...row[3]].some(name => matchSearch(name, normalizedQuery))).sort((a,b) => CHAMPIONS[a[0]].name.localeCompare(CHAMPIONS[b[0]].name, "ja"));
+      // チャンピオンのデータが欠けた行（ID の変更など）は表示しない。1行の欠けで画面全体の描画を止めない
+      const rows = pickRows.filter(row => CHAMPIONS[row[0]] && CHAMPIONS[row[1]]
+        && (pickFilter === "すべて" || CHAMPIONS[row[1]].name === pickFilter)
+        && [CHAMPIONS[row[0]].name, row[0], ...(Array.isArray(row[3]) ? row[3] : [])].some(name => matchSearch(name, normalizedQuery)))
+        .sort((a,b) => CHAMPIONS[a[0]].name.localeCompare(CHAMPIONS[b[0]].name, "ja"));
       document.getElementById("pickCount").textContent = rows.length + "対面を表示";
       const list = document.getElementById("pickList");
       list.replaceChildren();
@@ -1118,6 +1122,7 @@
           const c = champList[i];
           const patch = c.patch || DEFAULT_PATCH;
           const imgUrl = `https://ddragon.leagueoflegends.com/cdn/${patch}/img/champion/${c.id}.png`;
+          if (safeImageUrl(imgUrl) === "icon.png") continue;   // 形式の外れた ID・パッチは取りに行かない
           const img = new Image();
           img.src = imgUrl;
         }

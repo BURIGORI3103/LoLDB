@@ -403,7 +403,7 @@
     .chip-btn.active {
       background: var(--primary);
       color: #0b0f19;
-      border-color: var(--primary-light);
+      border-color: var(--primary);   /* 未定義だった --primary-light の代わり */
       font-weight: 900;
       box-shadow: 0 0 8px rgba(200, 155, 60, 0.4);
     }
@@ -1269,6 +1269,16 @@
       border-radius: 8px;
       cursor: pointer;
       transition: all 0.2s;
+      /* ボタンの既定の見た目を消し、カードとして並べる */
+      width: 100%;
+      min-width: 0;
+      font: inherit;
+      color: inherit;
+      text-align: left;
+    }
+    .recipe-item-card:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
     }
     .recipe-item-card:hover {
       border-color: var(--primary);

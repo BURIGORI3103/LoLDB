@@ -22,7 +22,7 @@ _MANIFEST_CONTENT = """{
   "icons": [
     {
       "src": "./icon.png",
-      "sizes": "120x120",
+      "sizes": "128x128",
       "type": "image/png"
     },
     {

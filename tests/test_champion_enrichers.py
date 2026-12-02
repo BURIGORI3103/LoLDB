@@ -197,15 +197,18 @@ class EnricherPublicationTests(unittest.TestCase):
 
 class ItemTagTests(unittest.TestCase):
     def test_sources_contribute_sorted_unique_tags(self):
+        # タグは stats とステータス一覧（「名前 +値」を「 | 」で区切ったもの）からだけ付ける。説明文は見ない
         source = {
             "stats": {"FlatPhysicalDamageMod": 10, "PercentAttackSpeedMod": 0.1, "FlatArmorMod": 4},
-            "stats_summary": "攻撃力 +10、魔力 +20、魔法耐性 +8、体力 +30、マナ +12",
+            "stats_summary": ("魔力 +20 | 魔法防御 +8 | 体力 +30 | マナ +12 | スキルヘイスト +10 | クリティカル率 +20%"
+                              " | 移動速度 +4% | 脅威 +10 | 魔法防御貫通 +12 | オムニヴァンプ +5% | 基本体力自動回復 +50%"),
             "description": "Ability Haste、Critical Strike、移動速度、脅威、Magic Penetration、吸血、基本体力回復",
         }
         self.assertEqual(items.analyze_stat_tags(source), [
             "AD", "AH", "AP", "AR", "AS", "CRIT", "HP", "HPREGEN", "LETHALITY",
             "MAGICPEN", "MANA", "MR", "MS", "VAMP",
         ])
+        self.assertEqual(items.analyze_stat_tags({"stats_summary": "", "description": source["description"]}), [])
         self.assertEqual(items.analyze_stat_tags({"stats": None, "stats_summary": None, "description": None}), [])
 
 

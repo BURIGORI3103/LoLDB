@@ -15,7 +15,7 @@ League of Legends のチャンピオン、アイテム、ロール別ビルド�
 
 1. `fetch_champions.py` が Data Dragon から基礎データを取得します。
 2. `process_url_list.py` が `docs/LoL_URL_list.md` を参照し、攻略情報を収集します。
-3. `merge_data.py` / `update_champion_damage_types.py` / `update_champion_attack_types.py` / `update_champion_sustain.py` / `build_advanced_champion_data.py` / `scratch/generate_matchup_reasons.py` / `build_comprehensive_matchups.py` が収集データを統合・正規化・補完します。
+3. `merge_data.py` / `update_champion_damage_types.py` / `update_champion_attack_types.py` / `update_champion_sustain.py` / `build_advanced_champion_data.py` / `build_comprehensive_matchups.py` が収集データを統合・正規化・補完します。
    - AA通常攻撃タイプは公式の `stats.attackrange` に基づき、近接（Melee: <=250）、遠隔（Ranged: >250）、および特殊可変形態（Jayce, Nidalee, Elise, Gnar, Kayle: HYBRID）を厳密に判定して保持。
    - サステイン能力は公式スキル・パッシブ説明文から体力回復（吸血・リジェネ強化）および自己シールドを厳密解析し `sustain_info` として保持。
    - ダメージ属性（AD/AP/タンク/両型）およびサステイン特性を付与し、UI上のチャンピオン一覧で複合絞り込み（AND条件）をサポート。
@@ -56,6 +56,9 @@ League of Legends のチャンピオン、アイテム、ロール別ビルド�
 - `docs/LoL_Database_Specification.md`: データスキーマ
 - `fetch_champions.py`、`process_url_list.py`、`merge_data.py`: データ収集・統合
 - `build_pwa.py`、`sw.js`、`manifest.json`: アプリ生成とオフライン動作
+- `manifest.json` のアイコンは実寸どおりに宣言する（`icon.png` 128×128、`icon-512.png` 512×512）。画面は拡大縮小を禁止しない。
+- アイテムのステータスタグ（`enhance_items_data.py`）は、公式の `stats` とステータス一覧（`stats_summary` の「名前 +値」）の項目名だけから付ける。説明文の部分一致では付けない（パッシブ効果だけで得られる値は対象外）。
+- `build_advanced_champion_data.py` と `enrich_role_builds.py` は確認済み補完の同期だけを行う（本体は `audit_normalization.sync_confirmed_evidence`。アイテム図鑑と補完は1回だけ読む）。
 - `UPDATE.md`: 直近の変更要約
 - `XObsidian/Topics/LoLDB/Update_History.md`: 変更履歴
 
