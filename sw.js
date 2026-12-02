@@ -2,8 +2,31 @@
 const CACHE_PREFIX = 'loldb-';
 const CORE_CACHE = 'loldb-core-v2.8.17-e0a91591';
 const HTML_HASH = 'e0a915919fe1a323040d4daa11c196aa2a43a807c6fb39c99d9278f3ab76882b';
-const IMAGE_CACHE = 'loldb-images-v1';
+// 外部画像（Data Dragon）はパッチごとのキャッシュに分け、新しいパッチの画像を入れたら古いパッチの分を消す
+const IMAGE_CACHE_PREFIX = 'loldb-images-';
 const ASSETS_TO_CACHE = ['./index.html', './manifest.json', './icon.png', './icon-512.png'];
+
+function imageCacheName(url) {
+  const match = /\/cdn\/(\d+\.\d+\.\d+)\//.exec(url.pathname);
+  return IMAGE_CACHE_PREFIX + (match ? match[1] : 'other');
+}
+
+function comparePatch(a, b) {
+  const left = a.split('.').map(Number), right = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (left[i] !== right[i]) return left[i] - right[i];
+  return 0;
+}
+
+async function pruneOlderImageCaches(current) {
+  const patch = current.slice(IMAGE_CACHE_PREFIX.length);
+  if (!/^\d+\.\d+\.\d+$/.test(patch)) return;
+  for (const key of await caches.keys()) {
+    const other = key.slice(IMAGE_CACHE_PREFIX.length);
+    if (key.startsWith(IMAGE_CACHE_PREFIX) && /^\d+\.\d+\.\d+$/.test(other) && comparePatch(other, patch) < 0) {
+      await caches.delete(key);
+    }
+  }
+}
 
 async function matchesHtml(response) {
   if (!response || !response.ok) return false;
@@ -41,7 +64,9 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
-      if (key.startsWith(CACHE_PREFIX) && key !== CORE_CACHE && key !== IMAGE_CACHE) await caches.delete(key);
+      // 旧版のコアと、パッチで分けていなかった頃の画像キャッシュ（loldb-images-v1）を消す
+      if (key.startsWith(CACHE_PREFIX) && key !== CORE_CACHE
+          && !(key.startsWith(IMAGE_CACHE_PREFIX) && key !== IMAGE_CACHE_PREFIX + 'v1')) await caches.delete(key);
     }
     await self.clients.claim();
   })());
@@ -70,16 +95,29 @@ self.addEventListener('fetch', event => {
     })());
     return;
   }
-  const isImage = event.request.destination === 'image' || /\.(png|jpg|jpeg|svg|webp|ico)$/i.test(url.pathname)
-    || url.hostname === 'ddragon.leagueoflegends.com';
+  // アイコンなどのコア資産は画像の判定より先に、ビルドごとに作り直すコアキャッシュから返す（更新が届くように）
+  const coreAsset = inScope && ASSETS_TO_CACHE.some(asset => new URL(asset, self.registration.scope).pathname === url.pathname);
+  const isImage = !coreAsset && (event.request.destination === 'image' || /\.(png|jpg|jpeg|svg|webp|ico)$/i.test(url.pathname)
+    || url.hostname === 'ddragon.leagueoflegends.com');
   event.respondWith((async () => {
-    const cache = await caches.open(isImage ? IMAGE_CACHE : CORE_CACHE);
-    const cached = await cache.match(event.request);
-    if (cached) return cached;
-    try {
+    const cacheName = isImage ? imageCacheName(url) : CORE_CACHE;
+    const cache = await caches.open(cacheName);
+    const cached = await cache.match(event.request, coreAsset ? {ignoreSearch: true} : undefined);
+    const refresh = async () => {
       const response = await fetch(event.request);
-      if (response.ok || isImage && response.type === 'opaque') await cache.put(event.request, response.clone());
+      if (response.ok || isImage && response.type === 'opaque') {
+        await cache.put(event.request, response.clone());
+        if (isImage) await pruneOlderImageCaches(cacheName);
+      }
       return response;
+    };
+    if (cached) {
+      // 画像は手元の分をすぐ返しつつ裏で取り直す（一時的な取得失敗の応答を残し続けない）
+      if (isImage) event.waitUntil(refresh().catch(() => {}));
+      return cached;
+    }
+    try {
+      return await refresh();
     } catch {
       if (isImage) return await (await caches.open(CORE_CACHE)).match('./icon.png') || Response.error();
       return Response.error();
