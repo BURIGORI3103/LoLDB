@@ -1509,7 +1509,7 @@
         <div class="logo-area">
           <span class="logo-badge">PWA</span>
           <span class="app-title">LoLDB</span>
-          <span class="patch-badge" id="patchBadge" title="タップして更新履歴を表示">Patch 16.23 / v2.8.15 ℹ️</span>
+          <span class="patch-badge" id="patchBadge" title="タップして更新履歴を表示">Patch 16.23 / v2.8.16 ℹ️</span>
         </div>
       </div>
       <nav class="main-nav">
@@ -1647,6 +1647,19 @@
       </div>
       <div class="modal-body">
         <div class="changelog-list">
+          <div class="changelog-item">
+            <div class="changelog-header">
+              <span class="changelog-ver">⚔️ v2.8.16</span>
+              <span class="changelog-date">2026-12-02</span>
+            </div>
+            <ul class="changelog-ul">
+              <li>【OP.GG 取得の上限と再試行間隔、対面勝率の読み取り、文書と依存関係を整理】Antigravity 全体レビュー（2026-12-02）#46 に対応した。</li>
+              <li>OP.GG からの取得（ロール別・対面・監査補正・攻略情報）で応答を20MBまでに制限し、再試行の間隔を2・4秒と広げ、混雑時の Retry-After に従う（上限60秒）。</li>
+              <li>対面の勝率を1件分の範囲で読み、勝率のない項目を次の項目の勝率と組み合わせない。勝率0%を「値なし」と取り違えない。担当ロールが空の攻略データは原因の分かるエラーで止める。</li>
+              <li>requirements.txt を追加し、CI もこれを使う。作業ルールの文書から停止済みの旧入口を現役の一覧から外し、画面の修正先と Node のテストを書き足した。</li>
+              <li>回帰テスト5件を追加。unittest 全137件と Node のテスト2本が合格。コミット 36bd277。</li>
+            </ul>
+          </div>
           <div class="changelog-item">
             <div class="changelog-header">
               <span class="changelog-ver">⚔️ v2.8.15</span>
