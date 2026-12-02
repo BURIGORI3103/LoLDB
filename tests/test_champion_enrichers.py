@@ -214,9 +214,7 @@ class MigrationPackageTests(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         dist = root / "dist"
         output = root / "dist_old_url_migration"
-        desktop = root / "desktop"
         dist.mkdir()
-        desktop.mkdir()
         output.mkdir()
         (output / "stale.txt").write_bytes(b"old")
         (dist / "icon.png").write_bytes(b"icon")
@@ -224,13 +222,16 @@ class MigrationPackageTests(unittest.TestCase):
         before = {path.name: path.read_bytes() for path in dist.iterdir()}
         url = "https://example.invalid/loldb/"
         with patch.multiple(
-            migration, BASE_DIR=root, DIST_DIR=dist, MIGRATION_DIR=output, DESKTOP_DIR=desktop, NEW_URL=url,
+            migration, BASE_DIR=root, DIST_DIR=dist, MIGRATION_DIR=output, NEW_URL=url,
         ):
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 migration.build_migration_package()
 
         self.assertFalse((output / "stale.txt").exists())
-        self.assertEqual(list(desktop.iterdir()), [])
+        # デスクトップへは出力しない（出力先の定数自体を持たない）
+        self.assertFalse(hasattr(migration, "DESKTOP_DIR"))
+        self.assertEqual(sorted(path.name for path in root.iterdir()),
+                         ["LoLDB_old_url_migration.zip", "dist", "dist_old_url_migration"])
         self.assertEqual({path.name: path.read_bytes() for path in dist.iterdir()}, before)
         html = (output / "index.html").read_text(encoding="utf-8")
         sw = (output / "sw.js").read_text(encoding="utf-8")

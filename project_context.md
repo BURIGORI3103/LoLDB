@@ -44,6 +44,7 @@ League of Legends のチャンピオン、アイテム、ロール別ビルド�
 - アプリ上部のバージョンバッジ（`#patchBadge`）およびアップデート履歴モーダル（`#changelogModal`）は、`build_pwa.py` 実行時に `UPDATE.md`、`XObsidian/Topics/LoLDB/Update_History.md`、`data/changelog_history.json` から生成されます。
 - `add_update.py` からは `build_pwa.py --stage-update <空ディレクトリ> --update-file <更新文> --expected-version <版>` で隔離ビルドします。更新処理は、指定版を確認した成果物一覧 `publication.json` と入力の内容ハッシュ `publication_inputs.json` を受け取って実ディレクトリに反映します。隔離ビルドの ZIP は、既定のアイコンと生成物を収録します。
 - 通常ビルドは正本の読み込みから配置完了までデータ更新・XO 配布と同じロックを使います。ルートと dist の配布物、履歴 JSON、ZIP をまとめて仮生成し、置換途中に失敗したときは旧版へ戻します。プロセスが中断し復旧記録が残った場合は `python merge_data.py --recover` で復元します。XO の配置・コミット・プッシュが中断中の場合は `add_update.py --project LoLDB --resume` で先に再開します。
+- 公開ページ（`index.html`）と履歴 JSON（`data/changelog_history.json`）には、個人名やローカルのパス（`C:\Project`・`C:\Users` 配下）、クラウドストレージの同期構成を載せません。履歴の元（XO の `Update_History.md`・`UPDATE.md`・保存済み JSON）に書かれていても、ビルド時に公開用の文言へ置き換え（個人名は「利用者」）、置き換え後も残っていれば配布物を書き込む前に止めます。
 - Service Worker のキャッシュ名（`CORE_CACHE`）は `loldb-core-{latest_version}-{html_hash}` としてビルド時に自動算出され、更新時のキャッシュ残留を防止します。
 - 旧URL（Netlify等）からの移転案内用パッケージとして `dist_old_url_migration/` および `LoLDB_old_url_migration.zip` を管理し、旧URLアクセス者を新URLへ自動誘導します。
 - 配布用ZIP（`LoLDB_dist.zip` 等）はプロジェクト直下（`c:\Project\LoLDB\`）のみで生成・管理し、デスクトップへの自動出力は行いません。
@@ -71,7 +72,7 @@ League of Legends のチャンピオン、アイテム、ロール別ビルド�
 - カシオペアは靴を表示しない。コアは素材と変身・専用強化を区別して完成品を抽出し、不足を推測で補わない。図鑑は通常SR用225件。正当な専用品の同名はIDと専用条件で区別する。
 - `data/role_guidance_evidence.json` で出典・参照パッチ・確認日を管理する。Lux ADC・Sion MID・Tristana MIDは追加調査済み。文章のパッチ対応未検証、取得表の掲載範囲Lv1〜15を明示する。
 - `build_advanced_champion_data.py` と `enrich_role_builds.py` の実行入口は既存データを保持し、確認済み補完だけを同期する。`merge_data.py` も同一パッチの新しい対面取得結果と攻略補完を保持する。
-- 公式入力が空・欠落・不正・混在パッチの場合や、能力値・パッシブ・QWERを欠く場合は、統合済みJSONの置換前に停止する。既存マスターを最後に置換する。 統合・対面取得・対面マトリクス・出典補完・監査補正は更新前のファイルを退避し、マスターの基準版を照合する。中断中は生成と検証を停止し、--recover で旧版を復元する。
+- 公式入力が空・欠落・不正・混在パッチの場合や、能力値・パッシブ・QWERを欠く場合は、統合済みJSONの置換前に停止する。既存マスターを最後に置換する。 統合・対面取得・対面マトリクス・出典補完・監査補正に加え、公式基礎データ取得（`fetch_champions.py`）・アイテム生成と拡張（`generate_all_items.py`・`enhance_items_data.py`）・攻略情報の取得（`process_url_list.py`）・wiki再取得（`refresh_wiki.py`）・wiki相性欄の集計（`collect_wiki_matchups.py`）・確認済み補完の同期（`build_advanced_champion_data.py`・`enrich_role_builds.py`）も、更新前のファイルを退避して一括で置き換え、読み込んだマスター・攻略JSON・URLリストが処理中に変わっていれば保存せずに止める。`process_url_list.py` は1体ごとに攻略JSONと `docs/LoL_URL_list.md` のチェックを同じ更新で反映し、途中で止めてもチェック済みの分から再開できる。URLリストはプロジェクト内の `docs` だけを使う。中断中は生成と検証を停止し、--recover で旧版を復元する。
 - UI生成元は `build_pwa.py`、その内部モジュール `pwa_builder/`（`changelog.py`, `sources.py`, `rendering.py`, `packager.py`）、およびテンプレート `pwa_templates/`（`index.html.tmpl`, `styles.css`, `app.js`）と埋め込み用 `ui_helpers.js`。単一パス置換により単一HTMLとして出力し、配布HTMLだけで重複を減らし、パッシブと通常スキルを両方保持する。未使用の分割チャンピオン・アイテムJSONは生成・配布しない。
 - テキストとURLを文脈別に検証する。モーダルの履歴で対象とロールを復元し、最上位だけを操作可能にする。ピック検索は公式名・通称・英語ID・ひらがなに対応する。両用フィルターは5体を対象とする。
 - `node tests/test_ui_behavior.cjs` を回帰検証へ追加する。画像先読みは省データ設定・低速回線・オフラインでは停止する。

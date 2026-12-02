@@ -20,6 +20,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from tqdm import tqdm
 from audit_normalization import decode_rsc, rsc_item_groups, is_finished_item, canonical_item_ids, SHARDS
+from data_transaction import json_bytes, publish, require_recovered, revision
 
 JST = timezone(timedelta(hours=9))
 
@@ -361,21 +362,12 @@ def run():
     parser.add_argument("--patch", help="取得対象のData Dragonパッチ（省略時は最新）。OP.GGは現行パッチのみ取得できるため、旧パッチ指定は中止する")
     args = parser.parse_args()
     base_dir = Path(__file__).resolve().parent
-    doc_paths = [
-        base_dir / "docs" / "LoL_URL_list.md",
-        Path("docs/LoL_URL_list.md"),
-        Path("LoL_URL_list.md"),
-        Path(r"c:\Project\LoLDB\docs\LoL_URL_list.md"),
-    ]
-    md_path = None
-    for p in doc_paths:
-        if p.exists():
-            md_path = p
-            break
-
-    if not md_path:
-        print("エラー: LoL_URL_list.md が見つかりません。")
+    # 攻略JSONと同じ更新でチェックを進めるため、URL リストはプロジェクト内の docs だけを使う
+    md_path = base_dir / "docs" / "LoL_URL_list.md"
+    if not md_path.exists():
+        print("エラー: docs/LoL_URL_list.md が見つかりません。")
         return
+    require_recovered(base_dir)
 
     print(f"URLリスト参照先: {md_path}")
     if args.patch:
@@ -392,8 +384,15 @@ def run():
     output_dir = base_dir / "strategy_data"
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    md_revision = revision(md_path)
     with open(md_path, "r", encoding="utf-8") as f:
         lines = f.readlines()
+
+    def save(outputs, expected):
+        """攻略JSONと URL リストのチェックを一緒に反映する。読込後に別の更新があれば止める。"""
+        nonlocal md_revision
+        publish(base_dir, outputs, expected=[(md_path, md_revision), *expected])
+        md_revision = revision(md_path)
 
     entries = []
     current_entry = None
@@ -439,6 +438,8 @@ def run():
         progress_bar.set_postfix_str(f"{champ_name} ({champ_slug})")
 
         file_path = output_dir / f"{champ_slug}.json"
+        # 取得中に対面更新などがこの攻略JSONを保存した場合、古い内容で上書きしない
+        file_revision = revision(file_path)
         strategy_json = {
             "name": champ_name,
             "slug": champ_slug,
@@ -496,17 +497,17 @@ def run():
 
         # 検証通過時のみデータを上書き保存し、チェックボックスを [x] に進める
         if opgg_success:
-            with open(file_path, "w", encoding="utf-8") as f:
-                json.dump(strategy_json, f, ensure_ascii=False, indent=2)
             success_count += 1
             target_line = lines[entry["line_idx"]]
             lines[entry["line_idx"]] = re.sub(r"^- \[ \]", "- [x]", target_line)
-            with open(md_path, "w", encoding="utf-8") as f:
-                f.writelines(lines)
+            save([(file_path, json_bytes(strategy_json)), (md_path, "".join(lines).encode("utf-8"))],
+                 [(file_path, file_revision)])
         else:
             fail_count += 1
-            lines[entry["line_idx"]] = re.sub(r"^- \[x\]", "- [ ]", lines[entry["line_idx"]])
-            md_path.write_text("".join(lines), encoding="utf-8")
+            unchecked = re.sub(r"^- \[x\]", "- [ ]", lines[entry["line_idx"]])
+            if unchecked != lines[entry["line_idx"]]:
+                lines[entry["line_idx"]] = unchecked
+                save([(md_path, "".join(lines).encode("utf-8"))], [])
 
         time.sleep(0.15)
 

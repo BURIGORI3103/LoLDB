@@ -1,6 +1,7 @@
 """公式一覧から参照URLを再生成し、wikiの考察・対策を再取得する。"""
 import json
 import argparse
+import hashlib
 import html as html_module
 import re
 import sys
@@ -12,6 +13,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from tqdm import tqdm
+
+from data_transaction import json_bytes, publish, require_recovered, revision
 
 BASE = Path(__file__).resolve().parent
 JST = timezone(timedelta(hours=9))
@@ -107,15 +110,20 @@ def run():
     parser.add_argument("--retry-failed", action="store_true", help="直前に失敗したwikiだけ再取得")
     args = parser.parse_args()
     from merge_data import find_strategy_file
+    # テストなどで BASE を差し替えても、置き換え先のパスをそろえて比べられるよう実体のパスにする
+    base = BASE.resolve()
+    require_recovered(base)
     wiki_urls = wiki_url_map()
-    report_path = BASE / "docs/wiki_refresh_report.json"
+    report_path = base / "docs/wiki_refresh_report.json"
     previous = {r["champion_id"]: r for r in json.loads(report_path.read_text(encoding="utf-8"))} if args.retry_failed and report_path.exists() else {}
-    md_path = BASE / "docs/LoL_URL_list.md"
+    md_path = base / "docs/LoL_URL_list.md"
+    # 取得中に別の更新が URL リストや攻略JSONを書き換えたら、古い内容で上書きせずに止める
+    expected = [(md_path, revision(md_path))]
     old = md_path.read_text(encoding="utf-8")
     checked = set(re.findall(r"^- \[x\].*?\(([^)]+)\)", old, re.M))
     records = []
     lines = ["参照元：Riot Data Dragonの公式チャンピオン一覧", "wiki取得成功はOP.GGのチェックとは別にdocs/wiki_refresh_report.jsonで管理する。", ""]
-    for path in sorted((BASE / "champions_data").glob("*.json")):
+    for path in sorted((base / "champions_data").glob("*.json")):
         champ = json.loads(path.read_text(encoding="utf-8"))
         cid = champ["id"]
         slug = ALIASES.get(cid, cid.lower())
@@ -127,8 +135,8 @@ def run():
             raise ValueError(f"wiki索引に対応URLがありません: {cid}")
         lines.extend([f"- [{mark}] {champ['name']} ({slug})", f"  OP.GG: https://www.op.gg/champions/{slug}/build", f"  wiki: {wiki}"])
         records.append((cid, champ["name"], slug, wiki))
-    md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"URLリストを公式一覧の{len(records)}体で再生成しました。", flush=True)
+    outputs = [(md_path, ("\n".join(lines) + "\n").encode("utf-8"))]
+    print(f"URLリストを公式一覧の{len(records)}体で再生成します。", flush=True)
     report = []
     for cid, name, slug, url in tqdm(records, desc="wiki再取得", unit="体"):
         result = {"champion_id": cid, "name": name, "source_url": url}
@@ -139,10 +147,12 @@ def run():
                 result.update(fetch_wiki(url))
         except Exception as error:
             result.update(status="failed", error=str(error))
-        target = find_strategy_file(str(BASE / "strategy_data"), cid)
+        target = find_strategy_file(str(base / "strategy_data"), cid)
         if target:
             path = Path(target)
-            data = json.loads(path.read_text(encoding="utf-8"))
+            raw = path.read_bytes()
+            expected.append((path, hashlib.sha256(raw).hexdigest()))
+            data = json.loads(raw.decode("utf-8"))
             data["name"] = name
             existing = data.get("wiki_info") or {}
             if result.get("status") == "failed" and existing.get("status") == "success":
@@ -151,11 +161,14 @@ def run():
             else:
                 data["wiki_info"] = result
             # 取得失敗を汎用文で成功に見せず、wiki原文抜粋は出典付きの独立欄に保持する。
-            path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            outputs.append((path, json_bytes(data, trailing_newline=True)))
         report.append(result)
         if previous.get(cid, {}).get("status") != "success":
             time.sleep(0.3)
-    (BASE / "docs/wiki_refresh_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    outputs.append((report_path, json_bytes(report, trailing_newline=True)))
+    # URL リスト・攻略JSON・報告をまとめて置き換え、途中で中断したら旧版へ戻せるようにする
+    publish(base, outputs, expected=expected)
+    print(f"URLリストを公式一覧の{len(records)}体で再生成しました。", flush=True)
     successes = sum(r["status"] == "success" for r in report)
     print(f"wiki再取得: 成功{successes}件、失敗{len(report)-successes}件", flush=True)
     if successes < len(report):

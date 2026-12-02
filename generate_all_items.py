@@ -8,8 +8,10 @@ import os
 import re
 import urllib.request
 import argparse
+from pathlib import Path
 from tqdm import tqdm
 from audit_normalization import canonical_item_ids, referenced_item_ids
+from data_transaction import json_bytes, publish, require_recovered
 
 FETCH_TIMEOUT_SECONDS = 30
 
@@ -105,6 +107,9 @@ def determine_categories(item_name, desc_text, stats_list, tags, stats):
     return sorted(list(categories))
 
 def main(patch=None):
+    # 従来どおり実行したフォルダ（プロジェクト直下）の merged_data へ保存する
+    root = Path.cwd().resolve()
+    require_recovered(root)
     print("最新Data Dragonバージョンを取得中...")
     # 応答が止まった場合に無期限で待たないよう、他の取得スクリプトと同様に期限を設ける。
     with urllib.request.urlopen("https://ddragon.leagueoflegends.com/api/versions.json", timeout=FETCH_TIMEOUT_SECONDS) as res:
@@ -207,11 +212,11 @@ def main(patch=None):
                 raise ValueError(f"通常アイテム名が重複しています: {item['name']}")
             owner_name = champs.get(owner, {}).get("name", owner)
             item["display_name"] = f"{item['name']}（{owner_name}専用）"
-    out_file = "merged_data/all_items.json"
-    with open(out_file, "w", encoding="utf-8") as f:
-        json.dump(processed_items, f, ensure_ascii=False, indent=2)
+    out_file = root / "merged_data" / "all_items.json"
+    # 一時ファイル経由で置き換え、書き込み途中の中断でアイテム図鑑を壊さない
+    publish(root, [(out_file, json_bytes(processed_items))])
 
-    print(f"合計 {len(processed_items)} 個のアイテムを {out_file} に保存しました。")
+    print(f"合計 {len(processed_items)} 個のアイテムを merged_data/all_items.json に保存しました。")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

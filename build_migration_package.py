@@ -8,7 +8,6 @@ from data_transaction import remove_tree
 BASE_DIR = Path(__file__).resolve().parent
 MIGRATION_DIR = BASE_DIR / "dist_old_url_migration"
 DIST_DIR = BASE_DIR / "dist"
-DESKTOP_DIR = Path(r"C:\Users\gorir\Desktop")
 
 NEW_URL = "https://burigori3103.github.io/LoLDB/"
 

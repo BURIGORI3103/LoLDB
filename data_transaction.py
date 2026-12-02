@@ -95,7 +95,9 @@ def _target(root, name, *, publication):
             raise ValueError("PWAの配布対象パスが不正です")
     elif (relative.as_posix() != name or len(relative.parts) != 2
           or relative.parts[0] not in {"champions_data", "strategy_data", "merged_data", "data", "docs"}
-          or re.fullmatch(r"[A-Za-z0-9_.-]+\.json", relative.name) is None):
+          or not (re.fullmatch(r"[A-Za-z0-9_.-]+\.json", relative.name)
+                  # 取得の進み具合を記録する URL リスト（docs/LoL_URL_list.md）も、攻略JSONと同じ更新で反映する
+                  or (relative.parts[0] == "docs" and re.fullmatch(r"[A-Za-z0-9_.-]+\.md", relative.name)))):
         raise ValueError("更新対象のJSONパスが不正です")
     target = root.joinpath(*relative.parts)
     if target.parent.resolve() != target.parent or target.is_symlink():

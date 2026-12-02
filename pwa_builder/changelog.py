@@ -37,7 +37,7 @@ CURATED_CHANGELOG_ITEMS: dict[str, list[str]] = {
         "【パイプライン恒久統合】データ更新スクリプトにAAタイプ判定を組み込み、今後のパッチ更新時にも自動付与を保証",
     ],
     "v2.4.1": [
-        "【配布用ZIP出力先のプロジェクト直下集約】配布用ZIP（LoLDB_dist.zip等）の生成・管理をプロジェクト直下（c:\\Project\\LoLDB\\）に統一し、デスクトップへの自動出力を廃止",
+        "【配布用ZIP出力先のプロジェクト直下集約】配布用ZIP（LoLDB_dist.zip等）の生成・管理をプロジェクト直下に統一し、デスクトップへの自動出力を廃止",
     ],
     "v2.4.0": [
         "【全173体最新パッチ環境データ完全更新】最新パッチ統計出揃いに伴い、Data Dragon基礎データ再取得、OP.GG統計および日本語wiki攻略データの再収集・統合を完遂",
@@ -166,6 +166,43 @@ VERSION_ICONS: dict[str, str] = {
     "v1.1.0": "🎨",
     "v1.0.0": "✨",
 }
+
+
+# 公開ページと履歴 JSON に、個人名やローカル環境の構成を載せない。
+# 履歴の元（XO の Update_History.md・UPDATE.md・保存済み JSON）に書かれていても、公開用の文言へ置き換える。
+_PUBLIC_REPLACEMENTS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"濱田(?:くん|さん|様)?"), "利用者"),
+    (re.compile(r"[（(]\s*[A-Za-z]:\\+Project\\+LoLDB\\*\s*[）)]", re.IGNORECASE), ""),
+    (re.compile(r"[A-Za-z]:\\+Users\\+[^\\\s、。）)」]+(?:\\+[^\\\s、。）)」]+)*\\*", re.IGNORECASE), "ユーザーフォルダ"),
+    (re.compile(r"[A-Za-z]:\\+Project(?:\\+[^\\\s、。）)」]+)*\\*\s*", re.IGNORECASE), "作業フォルダ"),
+    (re.compile(r"[ 　]?Google ?ドライブ"), "クラウドストレージ"),
+)
+
+# 置き換え後も残っていたら配布を止める目印
+_PRIVATE_MARKERS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"濱田"), "個人名"),
+    (re.compile(r"gorir", re.IGNORECASE), "Windows のユーザー名"),
+    (re.compile(r"[A-Za-z]:\\{1,2}(?:Project|Users)\b", re.IGNORECASE), "ローカルのパス"),
+)
+
+
+def public_text(text: str) -> str:
+    """公開ページへ載せる文から、個人名とローカルのパスを除く。"""
+    for pattern, replacement in _PUBLIC_REPLACEMENTS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+def find_private_markers(text: str) -> list[str]:
+    """公開してはいけない文字列の種類を返す（なければ空）。"""
+    return [label for pattern, label in _PRIVATE_MARKERS if pattern.search(text)]
+
+
+def require_public(text: str, name: str) -> None:
+    """公開する配布物に個人名やローカルのパスが残っていれば、書き込む前に止める。"""
+    found = find_private_markers(text)
+    if found:
+        raise ValueError(f"{name} に公開できない文字列（{'・'.join(found)}）が含まれています。元の文言を確認してください")
 
 
 def _parse_version_tuple(ver_str: str) -> tuple[int, ...]:
@@ -347,6 +384,12 @@ def prepare_changelog(base_dir: Path, *, xo_history_text: str | None = None) -> 
                 "title": "",
                 "items": c_items,
             }
+
+    # 公開用の文言にそろえる（保存済み JSON も次の書き出しで置き換わる）
+    for entry in entries_by_ver.values():
+        if entry.get("title"):
+            entry["title"] = public_text(entry["title"])
+        entry["items"] = [public_text(item) for item in entry.get("items", [])]
 
     # セマンティックバージョン降順（最新が先頭）でソート
     sorted_entries = sorted(

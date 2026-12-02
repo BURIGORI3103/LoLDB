@@ -242,13 +242,20 @@ def generate_rich_gameplay_notes(champ_id, champ_name, role, title):
 def main():
     """既存の実測・手動補完を保持し、確認済み情報だけを適用する。"""
     from audit_normalization import normalize_with_evidence
+    from data_transaction import json_bytes, publish, require_recovered, revision
     base = Path(__file__).resolve().parent
+    require_recovered(base)
     master = base / "merged_data/all_champions.json"
+    # 読み込み後に別の更新がマスターを書き換えたら、古い内容で上書きせずに止める
+    base_revision = revision(master)
     champions = json.loads(master.read_text(encoding="utf-8"))
+    outputs = []
     for cid in tqdm(champions, desc="確認済み補完の同期"):
         champions[cid] = normalize_with_evidence(champions[cid], base)
-        (base / "merged_data" / f"{cid}.json").write_text(json.dumps(champions[cid], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    master.write_text(json.dumps(champions, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        outputs.append((base / "merged_data" / f"{cid}.json", json_bytes(champions[cid], trailing_newline=True)))
+    outputs.append((master, json_bytes(champions, trailing_newline=True)))
+    # 個別JSONとマスターをまとめて置き換え、途中で中断したら旧版へ戻せるようにする
+    publish(base, outputs, expected=(master, base_revision))
     print(f"{len(champions)}体の確認済み情報を同期しました。固定ビルド・汎用コンボは生成しません。")
 
 

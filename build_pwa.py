@@ -95,6 +95,9 @@ def build(
             ui_helpers=ui_helpers,
             template_dir=template_dir,
         )
+        # 公開ページと履歴 JSON に個人名・ローカルのパスが残っていれば、書き込む前に止める
+        changelog.require_public(html_content, "index.html")
+        changelog.require_public(changelog_history, "data/changelog_history.json")
 
         write_distribution_locked(
             base_dir, dist_dir, html_content, latest_version, changelog_history=changelog_history,

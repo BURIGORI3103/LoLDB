@@ -3,6 +3,8 @@ import re
 from pathlib import Path
 from tqdm import tqdm
 
+from data_transaction import json_bytes, publish, require_recovered, revision
+
 BASE_DIR = Path(__file__).resolve().parent
 ITEMS_JSON = BASE_DIR / "merged_data" / "all_items.json"
 
@@ -83,8 +85,13 @@ def analyze_stat_tags(item):
     return sorted(list(tags))
 
 def main():
+    items_path = ITEMS_JSON.resolve()
+    root = items_path.parent.parent
+    require_recovered(root)
     print("アイテムデータ読み込み中...")
-    with open(ITEMS_JSON, "r", encoding="utf-8") as f:
+    # 読み込み後に別の更新がアイテム図鑑を書き換えたら、古い内容で上書きせずに止める
+    base_revision = revision(items_path)
+    with open(items_path, "r", encoding="utf-8") as f:
         items = json.load(f)
 
     print(f"全 {len(items)} アイテムのカテゴリとステータスタグを精査・拡張中...")
@@ -103,8 +110,7 @@ def main():
         # ステータスタグ解析
         it["stat_tags"] = analyze_stat_tags(it)
 
-    with open(ITEMS_JSON, "w", encoding="utf-8") as f:
-        json.dump(items, f, ensure_ascii=False, indent=2)
+    publish(root, [(items_path, json_bytes(items))], expected=(items_path, base_revision))
 
     print(f"[SUCCESS] アイテムデータを拡張しました: {ITEMS_JSON}")
 

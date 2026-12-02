@@ -9,14 +9,19 @@ import json
 import os
 import urllib.request
 import argparse
+from pathlib import Path
 from tqdm import tqdm
 from audit_normalization import plain_text
+from data_transaction import json_bytes, publish, require_recovered
 
 NETWORK_TIMEOUT_SECONDS = 15
 DEFAULT_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) LoLDB/2.6"}
 
 
 def fetch_lol_data(patch=None):
+    # 従来どおり実行したフォルダ（プロジェクト直下）の champions_data へ保存する
+    root = Path.cwd().resolve()
+    require_recovered(root)
     versions_url = "https://ddragon.leagueoflegends.com/api/versions.json"
     print("🔧 ステップ 1/3: 最新バージョンを確認中... (33%)")
     ver_req = urllib.request.Request(versions_url, headers=DEFAULT_HEADERS)
@@ -32,10 +37,11 @@ def fetch_lol_data(patch=None):
         full_data = json.loads(response.read().decode("utf-8"))
 
     champions = full_data["data"]
-    output_dir = "champions_data"
+    output_dir = root / "champions_data"
     os.makedirs(output_dir, exist_ok=True)
+    outputs = []
 
-    print(f"🔧 ステップ 3/3: 個別JSONファイルを {output_dir} フォルダに保存中... (100%)")
+    print(f"🔧 ステップ 3/3: 個別JSONファイルを {output_dir.name} フォルダに保存中... (100%)")
     for champ_id, champ_info in tqdm(champions.items(), desc="チャンピオン基礎データ保存中"):
         formatted_data = {
             "id": champ_info["id"],
@@ -71,10 +77,10 @@ def fetch_lol_data(patch=None):
                 }
             )
 
-        file_path = os.path.join(output_dir, f"{champ_id}.json")
-        with open(file_path, "w", encoding="utf-8") as f:
-            json.dump(formatted_data, f, ensure_ascii=False, indent=2)
+        outputs.append((output_dir / f"{champ_id}.json", json_bytes(formatted_data)))
 
+    # 全体をそろえてから置き換え、途中で中断しても新旧のパッチが混ざらないようにする
+    publish(root, outputs)
     print(f"完了しました。合計 {len(champions)} 体の基礎データを保存しました。")
 
 
