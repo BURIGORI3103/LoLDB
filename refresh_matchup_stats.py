@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 from tqdm import tqdm
 
 from merge_data import find_strategy_file
-from process_url_list import get_headers, JST
+from process_url_list import JST, get_headers, read_limited, retry_delay
 from refresh_role_stats import ROLE_PATH, ROLE_TITLE
 
 BASE = Path(__file__).resolve().parent
@@ -117,14 +117,14 @@ def main():
                     html = page.read_text(encoding="utf-8")
                 else:
                     with urllib.request.urlopen(urllib.request.Request(url, headers=get_headers()), timeout=30) as response:
-                        html = response.read().decode("utf-8")
+                        html = read_limited(response).decode("utf-8")
                 matchups, available = parse_counter_page(html, cid, role, patch, champions, url)
                 page.write_text(html, encoding="utf-8")
                 return cid, role, matchups, available, url
             except Exception as exc:
                 if attempt == 2:
                     raise ValueError(f"{cid}/{role}: {exc}") from exc
-                time.sleep(1)
+                time.sleep(retry_delay(attempt, exc))
 
     results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:

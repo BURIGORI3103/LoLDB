@@ -10,7 +10,8 @@ from datetime import datetime
 from pathlib import Path
 
 from process_url_list import (build_dictionaries, parse_opgg_rsc,
-                              validate_parsed_opgg_data, get_headers, JST, tqdm)
+                              validate_parsed_opgg_data, get_headers, JST, tqdm,
+                              read_limited, retry_delay)
 from merge_data import find_strategy_file
 from data_transaction import json_bytes, publish, require_recovered
 
@@ -48,7 +49,7 @@ def run():
         for attempt in range(3):
             try:
                 with urllib.request.urlopen(urllib.request.Request(url, headers=get_headers()), timeout=15) as response:
-                    html = response.read().decode("utf-8")
+                    html = read_limited(response).decode("utf-8")
                 if not re.search(r'Build for\s+' + ROLE_TITLE[role] + r',\s*Patch\s+' + re.escape(short) + r'\b', html, re.I):
                     raise ValueError("ページのロールまたはパッチが一致しません")
                 parsed = parse_opgg_rsc(html, items, runes, paths, champs, version, champion_id=cid)
@@ -61,10 +62,10 @@ def run():
                 parsed["opgg_source"] = {"url": url, "patch": short, "patch_verified": True,
                                          "role": role, "fetched_at": datetime.now(JST).isoformat(timespec="seconds")}
                 return cid, role, parsed
-            except Exception:
+            except Exception as error:
                 if attempt == 2:
                     raise
-                time.sleep(1)
+                time.sleep(retry_delay(attempt, error))
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         for cid, role, parsed in tqdm(pool.map(fetch, tasks), total=len(tasks), desc="ロール別統計取得"):

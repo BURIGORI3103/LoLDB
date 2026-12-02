@@ -239,5 +239,55 @@ class WikiAndAuditGuardTests(unittest.TestCase):
             repair_audit_data.verify_build_page(own, "Garen", "garen", "TOP", "16.22")
 
 
+
+class ScraperGuardTests(unittest.TestCase):
+    """#46 OP.GG 取得の上限・再試行間隔・対面の組み合わせ・勝率 0%・空ロール。"""
+
+    def test_response_size_is_limited(self):
+        import process_url_list
+        small = io.BytesIO(b"x" * 10)
+        self.assertEqual(process_url_list.read_limited(small, max_bytes=10), b"x" * 10)
+        with self.assertRaisesRegex(ValueError, "大きすぎ"):
+            process_url_list.read_limited(io.BytesIO(b"x" * 11), max_bytes=10)
+
+    def test_retry_waits_longer_and_respects_retry_after(self):
+        import urllib.error
+        from email.message import Message
+        import process_url_list
+        self.assertEqual([process_url_list.retry_delay(n) for n in range(3)], [2.0, 4.0, 8.0])
+        headers = Message()
+        headers["Retry-After"] = "120"
+        busy = urllib.error.HTTPError("https://op.gg/", 429, "Too Many Requests", headers, None)
+        self.assertEqual(process_url_list.retry_delay(0, busy), 60.0)
+        headers.replace_header("Retry-After", "5")
+        self.assertEqual(process_url_list.retry_delay(0, busy), 5.0)
+
+    def test_counter_without_winrate_is_not_paired_with_the_next_one(self):
+        import process_url_list
+        combined = ('"target_champion":"garen","x":1 '
+                    '"target_champion":"darius","children":"48.5%" '
+                    '"target_champion":"teemo","children":"52.0%"')
+        self.assertEqual(process_url_list.COUNTER_PATTERN.findall(combined), [("darius", "48.5"), ("teemo", "52.0")])
+
+    def test_zero_percent_winrate_is_kept(self):
+        import build_comprehensive_matchups as matchups
+        me = {"id": "Garen", "patch": "16.23.1", "roles": ["TOP"], "matchups": {
+            "favorable": [{"champion_id": "Teemo", "winrate_num": 55.0, "role": "TOP"}],
+            "unfavorable": [{"champion_id": "Teemo", "winrate_num": 0.0, "role": "TOP"}],
+        }}
+        with patch.object(matchups, "_is_current_measurement", return_value=True), \
+                patch.object(matchups, "_enrich_measured_entry", side_effect=lambda entry, adv, *_: (entry, adv)):
+            entry, advantage = matchups.calculate_matchup(me, {"id": "Teemo", "name": "ティーモ"}, target_role="TOP")
+        self.assertEqual((entry["winrate_num"], advantage), (0.0, "unfav"))
+
+    def test_empty_roles_stop_with_a_clear_message(self):
+        import test_patch_merge
+        from merge_data import merge_record
+        base, strategy = test_patch_merge.MergeTests().inputs()
+        strategy["roles"] = []
+        with self.assertRaisesRegex(ValueError, "担当ロールがありません"):
+            merge_record(base, strategy, {})
+
+
 if __name__ == "__main__":
     unittest.main()

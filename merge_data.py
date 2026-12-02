@@ -74,6 +74,9 @@ def merge_record(base, strategy, previous):
     merged["classes"] = base.get("roles", [])
     for key in ("roles", "summoner_spells", "matchups", "build", "runes", "wiki_info", "opgg_source"):
         merged[key] = copy.deepcopy(strategy.get(key, {} if key not in ("roles", "summoner_spells") else []))
+    if not merged["roles"]:
+        # 担当ロールが空の攻略データで IndexError にせず、原因が分かるように止める（保存前の検証で止まる）
+        raise ValueError(f"担当ロールがありません: {base['id']}")
     merged["matchups"] = choose_matchups(previous, strategy, base["patch"], merged["roles"][0])
     for key in ("build_source", "runes_source"):
         if key in strategy:

@@ -14,6 +14,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 import urllib.parse
 from datetime import datetime, timezone, timedelta
@@ -29,6 +30,31 @@ def get_headers():
     return {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
+
+
+# 対面の勝率。1件分の範囲（次の target_champion の手前まで）で勝率を探し、
+# 勝率のない項目を次の項目の勝率と組み合わせない
+COUNTER_PATTERN = re.compile(r'"target_champion":"([a-z0-9]+)"(?:(?!"target_champion").)*?"children":"(\d+\.\d+)%"')
+
+# 取得するページの大きさの上限（想定外の巨大な応答でメモリを使い切らない）
+MAX_PAGE_BYTES = 20 * 1024 * 1024
+
+
+def read_limited(response, max_bytes=MAX_PAGE_BYTES) -> bytes:
+    """応答本文を上限つきで読む。上限を超えたら途中で止めて ValueError を送出する。"""
+    data = response.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"応答が大きすぎます（{max_bytes} バイト超）")
+    return data
+
+
+def retry_delay(attempt: int, error: BaseException | None = None) -> float:
+    """再試行までの待ち時間。混雑（429）などで Retry-After があれば従い（上限60秒）、なければ2・4・8秒…と広げる。"""
+    headers = getattr(error, "headers", None) if isinstance(error, urllib.error.HTTPError) else None
+    retry_after = (headers.get("Retry-After") or "").strip() if headers else ""
+    if retry_after.isdigit():
+        return min(float(retry_after), 60.0)
+    return min(2.0 * 2 ** attempt, 30.0)
 
 
 def fetch_json(url):
@@ -237,7 +263,7 @@ def parse_opgg_rsc(html, item_dict, rune_dict, path_dict, champ_dict, latest_ver
         result["build"]["boots"] = []
 
     # 5. カウンター (counters) - レーン・パッチ・取得日・参照元メタデータを付与
-    counters = re.findall(r'"target_champion":"([a-z0-9]+)".*?"children":"(\d+\.\d+)%"', combined)
+    counters = COUNTER_PATTERN.findall(combined)
     unfav = []
     fav = []
     seen_opps = set()
@@ -461,7 +487,7 @@ def run():
             try:
                 req = urllib.request.Request(entry["opgg_url"], headers=get_headers())
                 with urllib.request.urlopen(req, timeout=10) as resp:
-                    html = resp.read().decode("utf-8")
+                    html = read_limited(resp).decode("utf-8")
 
                 parsed = parse_opgg_rsc(
                     html, item_dict, rune_dict, path_dict, champ_dict, latest_version=latest_version,

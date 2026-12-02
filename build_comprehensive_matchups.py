@@ -264,7 +264,9 @@ def calculate_matchup(me: dict, opp: dict, target_role: str | None = None) -> di
         if unfav.get("champion_id") == opp_id or unfav.get("name") == opp.get("name"):
             if matched_entry is not None:
                 # 万が一同一レーンの有利と不利の両方にあった場合は winrate_num が 50.0 以上かで決定
-                wr_num = unfav.get("winrate_num") or matched_entry.get("winrate_num") or 50.0
+                # 勝率 0.0% も有効な値として扱う（0 を「値なし」とみなして別の勝率へ取り違えない）
+                wr_num = next((value for value in (unfav.get("winrate_num"), matched_entry.get("winrate_num"))
+                               if value is not None), 50.0)
                 matched_adv = "fav" if float(wr_num) >= 50.0 else "unfav"
                 if matched_adv == "unfav":
                     matched_entry = unfav

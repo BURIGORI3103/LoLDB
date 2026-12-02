@@ -20,7 +20,9 @@
    - `update_champion_attack_types.py`：公式 `stats.attackrange` に基づき近接（Melee）・遠隔（Ranged）・特殊可変形態（HYBRID）を判定
    - `update_champion_damage_types.py`：ダメージ属性（AD/AP/タンク/両型）を判定・付与
    - `update_champion_sustain.py`：スキル・パッシブ説明文から体力回復・自己シールド（`sustain_info`）を解析・付与
-   - `enrich_role_builds.py` / `sync_all_roles_complete.py` / `build_advanced_champion_data.py` / `build_comprehensive_matchups.py` / `migrate_matchups.py`：ロール別ビルド・マッチアップ相性データの正規化・統合（実測 `opgg_stats` と推定 `synergy_estimate` の厳格分離）
+   - `refresh_role_stats.py` / `refresh_matchup_stats.py`：OP.GG からロール別統計・対面統計を取得（応答の大きさに上限、混雑時は間隔を広げて再試行）
+   - `enrich_role_builds.py` / `build_advanced_champion_data.py` / `build_comprehensive_matchups.py`：確認済み補完の同期・マッチアップ相性データの正規化（実測 `opgg_stats` と推定 `synergy_estimate` の厳格分離）
+   - `sync_all_roles_complete.py` / `migrate_matchups.py` は停止済みの旧入口（実行すると現行の手順を案内して止まる）。使わないこと。
 2. **PWA生成・検証・配布スクリプト群**：
    - `build_pwa.py`：`merged_data/all_champions.json` や `UPDATE.md`、`Update_History.md` を読み込み、単一HTML（`index.html`, `dist/index.html`）、`manifest.json`、`sw.js`（キャッシュ名自動ハッシュ化）、および配布パッケージを生成するコアビルドスクリプト
    - `build_migration_package.py`：旧URLからの移転誘導用パッケージ（`dist_old_url_migration/`）を生成
@@ -34,13 +36,15 @@
 ## 4. 実行コマンド・Python環境・テスト手順
 1. **使用Python環境**：
    - システム共通Python：`%LOCALAPPDATA%\Programs\Python\Python312\python.exe`
+   - 外部ライブラリ：`requirements.txt`（CI と同じ版に固定。`python -m pip install -r requirements.txt`）
 2. **実行コマンド**（必ず `cd C:\Project\LoLDB` 後に実行）：
    - PWAビルド生成：`python build_pwa.py`
    - データ統合：`python merge_data.py`
    - マッチアップ整合性チェック：`python verify_matchup_fix.py`
-   - 注意事項：`index.html` および `dist/index.html` は `build_pwa.py` による自動生成物である。UIやロジックを変更する際は生成元の `build_pwa.py` を編集してから再ビルドすること。
+   - 注意事項：`index.html` および `dist/index.html` は `build_pwa.py` による自動生成物である。直接編集せず、画面は `pwa_templates/`（`index.html.tmpl`・`app.js`・`styles.css`）、生成処理は `pwa_builder/` と `build_pwa.py` を編集してから再ビルドすること。
 3. **テスト手順**（必ず `cd C:\Project\LoLDB` 後に実行）：
    - 単体テスト実行：`python -m unittest discover -s tests`
+   - 画面と Service Worker のテスト（Node.js）：`node tests/test_ui_behavior.cjs`、`node tests/test_service_worker.cjs`
 
 ## 5. 開発ツールとしてのCodexとスクリプト内部API・推論処理の境界線
 1. 本プロジェクトのデータ収集・解析・PWA生成スクリプト群、および関連するAI補助処理（Gemini APIの2段構え運用等を使うスクリプトが存在する場合を含む）は意図した設計である。

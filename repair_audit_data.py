@@ -16,6 +16,7 @@ from audit_normalization import normalize_champion, normalize_runes, plain_text,
 from merge_data import find_strategy_file
 from process_url_list import (
     JST, _normalize_champion_slug, build_dictionaries, extract_main_champion_slug, get_headers, parse_opgg_rsc,
+    read_limited, retry_delay,
 )
 
 BASE = Path(__file__).resolve().parent
@@ -71,14 +72,14 @@ def run():
                     page = target.read_text(encoding="utf-8")
                 else:
                     with urllib.request.urlopen(urllib.request.Request(url, headers=get_headers()), timeout=20) as response:
-                        page = response.read().decode("utf-8")
+                        page = read_limited(response).decode("utf-8")
                 verify_build_page(page, cid, slug, role, short)
                 target.write_text(page, encoding="utf-8")
                 return cid, role, page, url
-            except Exception:
+            except Exception as error:
                 if attempt == 2:
                     raise
-                time.sleep(1)
+                time.sleep(retry_delay(attempt, error))
 
     print("ステップ1/3: 全ロールの対象・パッチを照合して取得します (0%)", flush=True)
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
