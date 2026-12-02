@@ -34,7 +34,10 @@ _STAGED_INPUTS = (
     "pwa_templates/index.html.tmpl",
     "pwa_templates/styles.css",
 )
-_OPTIONAL_STAGED_INPUTS = ("data/changelog_history.json", "dist/icon.png", "dist/icon-512.png")
+# private_terms.txt（Git 管理外の非公開語の一覧）も隔離ビルドへ渡し、公開ページから同じ語を除く
+_OPTIONAL_STAGED_INPUTS = (
+    "data/changelog_history.json", "dist/icon.png", "dist/icon-512.png", changelog.PRIVATE_TERMS_NAME,
+)
 
 
 def _require_no_pending_xo_install(base_dir: Path) -> None:
@@ -42,10 +45,15 @@ def _require_no_pending_xo_install(base_dir: Path) -> None:
     state_path = base_dir.parent / "XObsidian/System_Inbox/.add_update/LoLDB/pending/state.json"
     try:
         state = json.loads(state_path.read_text(encoding="utf-8"))
+        directory, next_step = Path(state["directory"]), state["next"]
     except FileNotFoundError:
         return
-    if (state["directory"] == str(base_dir)
-            and state["next"] in {"contexts", "install", "project_commit", "project_push"}):
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        # 壊れていても読み飛ばさない（中断中の配布を通常ビルドで上書きしないため）
+        raise RuntimeError(f"XOの配布処理の再開用データを読めません。内容を確認してください: {state_path}") from error
+    # 文字列のまま比べると、ドライブ名の大文字小文字（c:\ と C:\）の違いで一致せず確認を素通りする
+    if (directory.resolve() == Path(base_dir).resolve()
+            and next_step in {"contexts", "install", "project_commit", "project_push"}):
         raise RuntimeError("XOの配布処理が中断しています。先に add_update.py --project LoLDB --resume を実行してください。")
 
 
@@ -75,7 +83,13 @@ def build(
         build_patch = validate_catalog_patches(all_champs, all_items)
         dist_dir = base_dir / "dist"
         short_patch = ".".join(build_patch.split(".")[:2])
-        latest_version, changelog_items_html, changelog_history = prepare_changelog(base_dir, xo_history_text=xo_history_text)
+        private_terms = changelog.load_private_terms(base_dir)
+        if private_terms is None:
+            print(f"注意: {changelog.PRIVATE_TERMS_NAME} がないため、個人名などの置き換えと検査を省略します（ローカルのパスは検査します）。")
+            private_terms = []
+        latest_version, changelog_items_html, changelog_history = prepare_changelog(
+            base_dir, xo_history_text=xo_history_text, private_terms=private_terms,
+        )
         if not re.fullmatch(r"v\d+\.\d+\.\d+", latest_version):
             raise ValueError("生成対象のバージョンが不正です")
         if expected_version is not None and latest_version != expected_version:
@@ -96,8 +110,8 @@ def build(
             template_dir=template_dir,
         )
         # 公開ページと履歴 JSON に個人名・ローカルのパスが残っていれば、書き込む前に止める
-        changelog.require_public(html_content, "index.html")
-        changelog.require_public(changelog_history, "data/changelog_history.json")
+        changelog.require_public(html_content, "index.html", private_terms)
+        changelog.require_public(changelog_history, "data/changelog_history.json", private_terms)
 
         write_distribution_locked(
             base_dir, dist_dir, html_content, latest_version, changelog_history=changelog_history,

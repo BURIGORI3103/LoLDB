@@ -106,9 +106,12 @@ def determine_categories(item_name, desc_text, stats_list, tags, stats):
 
     return sorted(list(categories))
 
-def main(patch=None):
-    # 従来どおり実行したフォルダ（プロジェクト直下）の merged_data へ保存する
-    root = Path.cwd().resolve()
+# 実行したフォルダではなく、このスクリプトのあるプロジェクト直下へ保存する
+ROOT = Path(__file__).resolve().parent
+
+
+def main(patch=None, root=None):
+    root = Path(root).resolve() if root is not None else ROOT
     require_recovered(root)
     print("最新Data Dragonバージョンを取得中...")
     # 応答が止まった場合に無期限で待たないよう、他の取得スクリプトと同様に期限を設ける。
@@ -124,7 +127,7 @@ def main(patch=None):
         raw_data = json.loads(res.read().decode("utf-8"))["data"]
 
     # チャンピオンデータから使われているアイテムIDも確認
-    champs_path = "merged_data/all_champions.json"
+    champs_path = root / "merged_data" / "all_champions.json"
     used_item_ids = set()
     champs = {}
     if os.path.exists(champs_path):

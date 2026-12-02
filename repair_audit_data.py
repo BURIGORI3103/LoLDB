@@ -2,6 +2,7 @@
 import argparse
 import concurrent.futures
 import copy
+import hashlib
 import json
 import re
 import time
@@ -13,12 +14,26 @@ from data_transaction import json_bytes, publish, require_recovered, revision
 from tqdm import tqdm
 from audit_normalization import normalize_champion, normalize_runes, plain_text, rune_parent_names, pattern_from_build, validate_build_references
 from merge_data import find_strategy_file
-from process_url_list import build_dictionaries, get_headers, parse_opgg_rsc, JST
+from process_url_list import (
+    JST, _normalize_champion_slug, build_dictionaries, extract_main_champion_slug, get_headers, parse_opgg_rsc,
+)
 
 BASE = Path(__file__).resolve().parent
 ROLE_PATH = {"TOP": "top", "JUG": "jungle", "MID": "mid", "ADC": "adc", "SUP": "support"}
 ROLE_TITLE = {"TOP": "Top", "JUG": "Jungle", "MID": "Middle", "ADC": "Bottom", "SUP": "Support"}
 
+
+def verify_build_page(page, cid, slug, role, short):
+    """取得したページが、要求したチャンピオン・ロール・パッチのものか確かめる。"""
+    heading = re.search(r"<h1\b[^>]*>(.*?)</h1>", page, re.S | re.I)
+    text = re.sub(r"\s+", " ", plain_text(re.sub(r"<[^>]+>", " ", heading[1]))) if heading else ""
+    if not re.search(r"Build for\s*" + ROLE_TITLE[role] + r",\s*Patch\s*" + re.escape(short) + r"\b", text):
+        raise ValueError(f"ロール・パッチの照合失敗: {cid} {role}")
+    # ページ全体の部分一致（アイコンの有無）では、対面欄に出ている別チャンピオンのページを受け入れてしまう。
+    # 正規URL・タイトルから読んだページの主役で確かめる（process_url_list・refresh_role_stats と同じ判定）。
+    main = extract_main_champion_slug(page)
+    if main is None or main != _normalize_champion_slug(slug):
+        raise ValueError(f"チャンピオンの照合失敗: {cid}（ページの主役: {main or '不明'}）")
 
 
 def run():
@@ -37,7 +52,13 @@ def run():
     cache = BASE / "scratch/audit" / args.patch / "build_pages"
     cache.mkdir(parents=True, exist_ok=True)
     strategies = {cid: Path(find_strategy_file(str(BASE / "strategy_data"), cid)) for cid in previous}
-    strategy_data = {cid: json.loads(path.read_text(encoding="utf-8")) for cid, path in strategies.items()}
+    # 取得中に対面更新などが攻略JSONを保存した場合、古い内容で上書きしないよう読込時の内容を控える
+    expected = [(master_path, base_revision)]
+    strategy_data = {}
+    for cid, path in strategies.items():
+        raw = path.read_bytes()
+        expected.append((path, hashlib.sha256(raw).hexdigest()))
+        strategy_data[cid] = json.loads(raw.decode("utf-8"))
     tasks = [(cid, role, strategy_data[cid]["slug"]) for cid, champ in previous.items() for role in champ["roles"]]
 
     def fetch(task):
@@ -51,12 +72,7 @@ def run():
                 else:
                     with urllib.request.urlopen(urllib.request.Request(url, headers=get_headers()), timeout=20) as response:
                         page = response.read().decode("utf-8")
-                heading = re.search(r"<h1\b[^>]*>(.*?)</h1>", page, re.S | re.I)
-                text = re.sub(r"\s+", " ", plain_text(re.sub(r"<[^>]+>", " ", heading[1]))) if heading else ""
-                if not re.search(r"Build for\s*" + ROLE_TITLE[role] + r",\s*Patch\s*" + re.escape(short) + r"\b", text):
-                    raise ValueError(f"ロール・パッチの照合失敗: {cid} {role}")
-                if f"/champion/{cid}.png" not in page:
-                    raise ValueError(f"チャンピオンの照合失敗: {cid}")
+                verify_build_page(page, cid, slug, role, short)
                 target.write_text(page, encoding="utf-8")
                 return cid, role, page, url
             except Exception:
@@ -114,7 +130,9 @@ def run():
             if before.get("matchups") != after.get("matchups"):
                 raise ValueError(f"対面統計が変更されています: {cid} {role}")
         base_path = BASE / "champions_data" / f"{cid}.json"
-        base = json.loads(base_path.read_text(encoding="utf-8"))
+        base_raw = base_path.read_bytes()
+        expected.append((base_path, hashlib.sha256(base_raw).hexdigest()))
+        base = json.loads(base_raw.decode("utf-8"))
         for key in ("abilities", "spells"):
             for skill in base.get(key, []):
                 skill["description"] = plain_text(skill.get("description"))
@@ -134,7 +152,8 @@ def run():
         (BASE / "docs/audit_data_report.json", json_bytes(report, trailing_newline=True)),
         (master_path, json_bytes(updated, trailing_newline=True)),
     ))
-    publish(BASE, outputs, expected=(master_path, base_revision))
+    # マスターに加え、読み込んだ攻略JSON・公式データが処理中に変わっていないことを確かめてから反映する
+    publish(BASE, outputs, expected=expected)
     print(f"{len(updated)}体・{len(pages)}ロールを補正しました (100%)")
 
 

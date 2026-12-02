@@ -170,37 +170,66 @@ VERSION_ICONS: dict[str, str] = {
 
 # 公開ページと履歴 JSON に、個人名やローカル環境の構成を載せない。
 # 履歴の元（XO の Update_History.md・UPDATE.md・保存済み JSON）に書かれていても、公開用の文言へ置き換える。
-_PUBLIC_REPLACEMENTS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"濱田(?:くん|さん|様)?"), "利用者"),
+# 個人名などの語そのものは公開リポジトリに書かず、Git 管理外の private_terms.txt から読む。
+PRIVATE_TERMS_NAME = "private_terms.txt"
+DEFAULT_TERM_REPLACEMENT = "利用者"
+_HONORIFIC = r"(?:くん|さん|様|君)?"
+
+_PATH_REPLACEMENTS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"[（(]\s*[A-Za-z]:\\+Project\\+LoLDB\\*\s*[）)]", re.IGNORECASE), ""),
     (re.compile(r"[A-Za-z]:\\+Users\\+[^\\\s、。）)」]+(?:\\+[^\\\s、。）)」]+)*\\*", re.IGNORECASE), "ユーザーフォルダ"),
     (re.compile(r"[A-Za-z]:\\+Project(?:\\+[^\\\s、。）)」]+)*\\*\s*", re.IGNORECASE), "作業フォルダ"),
     (re.compile(r"[ 　]?Google ?ドライブ"), "クラウドストレージ"),
 )
 
-# 置き換え後も残っていたら配布を止める目印
-_PRIVATE_MARKERS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"濱田"), "個人名"),
-    (re.compile(r"gorir", re.IGNORECASE), "Windows のユーザー名"),
+# 置き換え後も残っていたら配布を止める目印（語の一覧とは別に、どの環境でも検査する）
+_PATH_MARKERS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"[A-Za-z]:\\{1,2}(?:Project|Users)\b", re.IGNORECASE), "ローカルのパス"),
 )
 
 
-def public_text(text: str) -> str:
-    """公開ページへ載せる文から、個人名とローカルのパスを除く。"""
-    for pattern, replacement in _PUBLIC_REPLACEMENTS:
+def load_private_terms(base_dir: Path) -> list[tuple[str, str]] | None:
+    """base_dir の private_terms.txt から（語, 置き換え先）の一覧を読む。ファイルがなければ None。
+
+    1行に1語。「語=置き換え先」と書くと置き換え先を指定できる（省略時は「利用者」）。# で始まる行は注釈。
+    """
+    try:
+        source = (Path(base_dir) / PRIVATE_TERMS_NAME).read_text(encoding="utf-8-sig")
+    except FileNotFoundError:
+        return None
+    terms = []
+    for line in source.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        term, separator, replacement = line.partition("=")
+        if term.strip():
+            terms.append((term.strip(), replacement.strip() if separator else DEFAULT_TERM_REPLACEMENT))
+    # 長い語から置き換え、短い語が長い語の一部を先に崩さないようにする
+    return sorted(terms, key=lambda item: len(item[0]), reverse=True)
+
+
+def public_text(text: str, terms: list[tuple[str, str]] | None = None) -> str:
+    """公開ページへ載せる文から、ローカルのパスと private_terms.txt の語を除く。"""
+    for pattern, replacement in _PATH_REPLACEMENTS:
         text = pattern.sub(replacement, text)
+    for term, replacement in terms or ():
+        text = re.sub(re.escape(term) + _HONORIFIC, lambda _match: replacement, text, flags=re.IGNORECASE)
     return text
 
 
-def find_private_markers(text: str) -> list[str]:
-    """公開してはいけない文字列の種類を返す（なければ空）。"""
-    return [label for pattern, label in _PRIVATE_MARKERS if pattern.search(text)]
+def find_private_markers(text: str, terms: list[tuple[str, str]] | None = None) -> list[str]:
+    """公開してはいけない文字列の種類を返す（なければ空）。語そのものは返さない。"""
+    found = [label for pattern, label in _PATH_MARKERS if pattern.search(text)]
+    lowered = text.lower()
+    if any(term.lower() in lowered for term, _replacement in terms or ()):
+        found.append("非公開の語（private_terms.txt）")
+    return found
 
 
-def require_public(text: str, name: str) -> None:
+def require_public(text: str, name: str, terms: list[tuple[str, str]] | None = None) -> None:
     """公開する配布物に個人名やローカルのパスが残っていれば、書き込む前に止める。"""
-    found = find_private_markers(text)
+    found = find_private_markers(text, terms)
     if found:
         raise ValueError(f"{name} に公開できない文字列（{'・'.join(found)}）が含まれています。元の文言を確認してください")
 
@@ -309,9 +338,19 @@ def _parse_markdown_update_block(block_text: str) -> _ChangelogEntry | None:
     }
 
 
-def prepare_changelog(base_dir: Path, *, xo_history_text: str | None = None) -> tuple[str, str, str]:
-    """保存済み履歴と Markdown を統合し、書き込まずに最新バージョン・HTML・JSONを返す。"""
+def prepare_changelog(
+    base_dir: Path,
+    *,
+    xo_history_text: str | None = None,
+    private_terms: list[tuple[str, str]] | None = None,
+) -> tuple[str, str, str]:
+    """保存済み履歴と Markdown を統合し、書き込まずに最新バージョン・HTML・JSONを返す。
+
+    private_terms を省略すると base_dir の private_terms.txt を読む。
+    """
     entries_by_ver: dict[str, _ChangelogEntry] = {}
+    if private_terms is None:
+        private_terms = load_private_terms(base_dir) or []
 
     # 1. ローカル保存済み changelog_history.json があれば読み込む（単体環境用バックアップ）
     history_json_path = base_dir / "data" / "changelog_history.json"
@@ -388,8 +427,8 @@ def prepare_changelog(base_dir: Path, *, xo_history_text: str | None = None) -> 
     # 公開用の文言にそろえる（保存済み JSON も次の書き出しで置き換わる）
     for entry in entries_by_ver.values():
         if entry.get("title"):
-            entry["title"] = public_text(entry["title"])
-        entry["items"] = [public_text(item) for item in entry.get("items", [])]
+            entry["title"] = public_text(entry["title"], private_terms)
+        entry["items"] = [public_text(item, private_terms) for item in entry.get("items", [])]
 
     # セマンティックバージョン降順（最新が先頭）でソート
     sorted_entries = sorted(

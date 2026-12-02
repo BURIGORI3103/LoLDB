@@ -46,13 +46,13 @@ class MergePublicationTests(unittest.TestCase):
 
     def test_empty_official_snapshot_preserves_previous_data(self):
         with self.assertRaises(ValueError):
-            merge_champion_data()
+            merge_champion_data(root=self.root)
         self.assert_previous_preserved()
 
     def test_null_official_record_preserves_previous_data(self):
         Path("champions_data/Garen.json").write_text("null", encoding="utf-8")
         with self.assertRaises(ValueError):
-            merge_champion_data()
+            merge_champion_data(root=self.root)
         self.assert_previous_preserved()
 
     def test_incomplete_nonempty_snapshot_preserves_previous_data(self):
@@ -62,7 +62,7 @@ class MergePublicationTests(unittest.TestCase):
         Path("strategy_data").mkdir()
         Path("strategy_data/annie.json").write_text(json.dumps(strategy), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "Garen"):
-            merge_champion_data()
+            merge_champion_data(root=self.root)
         self.assert_previous_preserved()
 
     def test_failed_atomic_replacement_keeps_original_file(self):
@@ -80,7 +80,7 @@ class MergePublicationTests(unittest.TestCase):
             Path(f"champions_data/{champ_id}.json").write_text(json.dumps(official), encoding="utf-8")
             Path(f"strategy_data/{champ_id.lower()}.json").write_text(json.dumps(strategy), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "複数パッチ"):
-            merge_champion_data()
+            merge_champion_data(root=self.root)
         self.assert_previous_preserved()
 
     def test_valid_snapshot_check_does_not_write_outputs(self):
@@ -88,7 +88,7 @@ class MergePublicationTests(unittest.TestCase):
         Path("strategy_data").mkdir()
         Path("champions_data/Garen.json").write_text(json.dumps(base), encoding="utf-8")
         Path("strategy_data/garen.json").write_text(json.dumps(strategy), encoding="utf-8")
-        merge_champion_data(check_only=True)
+        merge_champion_data(check_only=True, root=self.root)
         self.assert_previous_preserved()
 
     def test_empty_official_skill_payload_preserves_previous_data(self):
@@ -100,7 +100,7 @@ class MergePublicationTests(unittest.TestCase):
                 invalid = {**base, field: {} if field == "stats" else []}
                 Path("champions_data/Garen.json").write_text(json.dumps(invalid), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "Garen"):
-                    merge_champion_data()
+                    merge_champion_data(root=self.root)
                 self.assert_previous_preserved()
 
     def prepare_valid_update(self):
@@ -123,7 +123,7 @@ class MergePublicationTests(unittest.TestCase):
 
         with patch("os.replace", side_effect=fail_master):
             with self.assertRaises(PermissionError):
-                merge_champion_data()
+                merge_champion_data(root=self.root)
         self.assert_previous_preserved()
         self.assertFalse(Path("merged_data/Annie.json").exists())
 
@@ -184,3 +184,25 @@ with patch("os.replace", side_effect=stop_after_first_output):
         with self.assertRaisesRegex(RuntimeError, "マスターが更新"):
             publish(self.root, [(master, b'{"stale":true}')], expected=(master, old_revision))
         self.assertEqual(master.read_bytes(), b'{"newer":true}')
+
+    # 2026-12-02 Antigravity レビュー #17
+
+    def test_merge_uses_the_given_root_regardless_of_working_directory(self):
+        self.prepare_valid_update()
+        elsewhere = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        os.chdir(elsewhere)
+        self.addCleanup(os.chdir, self.root)  # 一時フォルダを消す前に戻る
+        merge_champion_data(root=self.root)
+        self.assertEqual(sorted(json.loads((self.root / self.master).read_text(encoding="utf-8"))), ["Annie", "Garen"])
+        # 実行したフォルダにはロックも復旧記録も作らない
+        self.assertEqual(list(elsewhere.iterdir()), [])
+
+    def test_interrupted_update_blocks_merge_until_explicit_recovery(self):
+        self.interrupt_process_during_update()
+        self.prepare_valid_update()
+        with self.assertRaisesRegex(RuntimeError, "--recover"):
+            merge_champion_data(root=self.root)
+        self.assertTrue((self.root / JOURNAL_NAME / "pending.json").is_file())
+        # 相対パスで指定しても復元できる
+        self.assertTrue(recover(Path(".")))
+        self.assert_previous_preserved()

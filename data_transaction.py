@@ -156,6 +156,8 @@ def _recover_locked(root):
 
 
 def recover(root):
+    # 相対パスのままだと、復旧ディレクトリの実体パスと一致せず「リンク」と誤判定する
+    root = Path(root).resolve()
     with update_lock(root):
         return _recover_locked(root)
 
@@ -169,6 +171,7 @@ def publish(root, data, *, expected=None, publication=False):
 
 def publish_locked(root, data, *, expected=None, publication=False):
     """呼び出し元が update_lock を保持している間に一括反映する。"""
+    root = Path(root).resolve()
     _recover_locked(root)
     if expected:
         # (パス, 読込時のrevision) を1組、または複数組のリストで受け取る。

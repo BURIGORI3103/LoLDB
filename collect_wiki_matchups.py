@@ -147,9 +147,13 @@ def main():
 
     def fetch(item):
         cid, c = item
-        url = c["wiki_info"]["source_url"].split("#")[0]
+        url = ""
         cache = CACHE / (cid + ".html")
         try:
+            # 参照URLの欠けた1体で集計全体を例外終了させず、取得失敗として報告する
+            url = ((c.get("wiki_info") or {}).get("source_url") or "").split("#")[0]
+            if not url:
+                raise ValueError("wiki の参照URL（wiki_info.source_url）がありません。先に refresh_wiki.py を実行してください")
             if cache.exists() and not args.refresh:
                 html = cache.read_text(encoding="utf-8")
             else:

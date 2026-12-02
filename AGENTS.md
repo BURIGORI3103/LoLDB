@@ -33,7 +33,7 @@
 
 ## 4. 実行コマンド・Python環境・テスト手順
 1. **使用Python環境**：
-   - システム共通Python：`C:\Users\gorir\AppData\Local\Programs\Python\Python312\python.exe`
+   - システム共通Python：`%LOCALAPPDATA%\Programs\Python\Python312\python.exe`
 2. **実行コマンド**（必ず `cd C:\Project\LoLDB` 後に実行）：
    - PWAビルド生成：`python build_pwa.py`
    - データ統合：`python merge_data.py`
@@ -44,13 +44,13 @@
 
 ## 5. 開発ツールとしてのCodexとスクリプト内部API・推論処理の境界線
 1. 本プロジェクトのデータ収集・解析・PWA生成スクリプト群、および関連するAI補助処理（Gemini APIの2段構え運用等を使うスクリプトが存在する場合を含む）は意図した設計である。
-2. 開発ツールとしてOpenAI Codex等を使用していても、濱田くんからの明示的な指示がない限り、既存の外部データ取得ロジックや内部API呼び出しを勝手にOpenAI APIへ書き換えたり削除したりしてはならない。
+2. 開発ツールとしてOpenAI Codex等を使用していても、利用者からの明示的な指示がない限り、既存の外部データ取得ロジックや内部API呼び出しを勝手にOpenAI APIへ書き換えたり削除したりしてはならない。
 
 ## 6. Obsidian（XO）およびGoogle Driveとの連携情報
 1. **正本仕様書（ローカル）**：`C:\Project\LoLDB\project_context.md`
 2. **Obsidian Vault側ミラー仕様書**：`C:\Project\XObsidian\Topics\LoLDB\project_context.md`
 3. **Obsidian Vault側アップデート履歴**：`C:\Project\XObsidian\Topics\LoLDB\Update_History.md`
-4. **Google Drive同期コードバンドル出力先**：`C:\Users\gorir\マイドライブ\GeminiBook_Sources\LoLDB\LoLDB_CodeBundle.md`（および `C:\Project\GeminiBook_Sources\LoLDB\LoLDB_CodeBundle.md`）
+4. **Google Drive同期コードバンドル出力先**：`%USERPROFILE%\マイドライブ\GeminiBook_Sources\LoLDB\LoLDB_CodeBundle.md`（および `C:\Project\GeminiBook_Sources\LoLDB\LoLDB_CodeBundle.md`）
 5. **参照・更新ルール**：
    - 作業前に必ず `C:\Project\LoLDB\project_context.md` と `docs/LoL_Database_Specification.md` を確認すること。
    - `build_pwa.py` は `UPDATE.md` と `C:\Project\XObsidian\Topics\LoLDB\Update_History.md` を動的パースしてアプリ内の更新履歴モーダルとバージョンバッジを自動生成する。

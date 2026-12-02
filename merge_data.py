@@ -163,15 +163,18 @@ def validate_official_record(base, path):
         raise ValueError(f"公式チャンピオンのスキルが不正です: {path}")
 
 
-def merge_champion_data(*, check_only=False):
-    base_dir = "champions_data"
-    strategy_dir = "strategy_data"
+# 実行したフォルダではなく、このスクリプトのあるプロジェクト直下を基準にする。
+# 親フォルダなどから実行しても、別の場所にロックを作ったり復旧を空振りしたりしない。
+ROOT = Path(__file__).resolve().parent
+
+
+def merge_champion_data(*, check_only=False, root=None):
+    root = Path(root).resolve() if root is not None else ROOT
+    base_dir = root / "champions_data"
+    strategy_dir = str(root / "strategy_data")
     output_dir = "merged_data"
-    root = Path.cwd()
-    if check_only:
-        require_recovered(root)
-    else:
-        recover(root)
+    # 中断した更新が残っていれば、確認なしに復元せず止める（復元は --recover で明示的に行う）
+    require_recovered(root)
     combined_file = root / output_dir / "all_champions.json"
     base_revision = revision(combined_file)
     previous = load_json(combined_file)
@@ -225,6 +228,6 @@ if __name__ == "__main__":
     mode.add_argument("--recover", action="store_true", help="中断した書き込みを復元する")
     args = parser.parse_args()
     if args.recover:
-        print("旧データを復元しました。" if recover(Path.cwd()) else "復元待ちの更新はありません。")
+        print("旧データを復元しました。" if recover(ROOT) else "復元待ちの更新はありません。")
     else:
         merge_champion_data(check_only=args.check)

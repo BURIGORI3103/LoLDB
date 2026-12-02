@@ -18,9 +18,12 @@ NETWORK_TIMEOUT_SECONDS = 15
 DEFAULT_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) LoLDB/2.6"}
 
 
-def fetch_lol_data(patch=None):
-    # 従来どおり実行したフォルダ（プロジェクト直下）の champions_data へ保存する
-    root = Path.cwd().resolve()
+# 実行したフォルダではなく、このスクリプトのあるプロジェクト直下へ保存する
+ROOT = Path(__file__).resolve().parent
+
+
+def fetch_lol_data(patch=None, root=None):
+    root = Path(root).resolve() if root is not None else ROOT
     require_recovered(root)
     versions_url = "https://ddragon.leagueoflegends.com/api/versions.json"
     print("🔧 ステップ 1/3: 最新バージョンを確認中... (33%)")

@@ -65,7 +65,7 @@ class DataDragonFixtureTests(PipelineTemporaryFiles):
         with patch.object(items.urllib.request, "urlopen", side_effect=[
             json_response(["99.99.1"]), json_response({"data": raw_items}),
         ]) as urlopen:
-            items.main(patch="16.22.1")
+            items.main(patch="16.22.1", root=self.root)
         self.assertEqual(urlopen.call_count, 2)
         self.assertTrue(urlopen.call_args_list[0].args[0].endswith("/api/versions.json"))
         self.assertTrue(urlopen.call_args_list[1].args[0].full_url.endswith("/16.22.1/data/ja_JP/item.json"))
@@ -95,7 +95,7 @@ class DataDragonFixtureTests(PipelineTemporaryFiles):
             json_response(["16.22.1"]), json_response({"data": {"1001": duplicate, "1002": duplicate}}),
         ]):
             with self.assertRaisesRegex(ValueError, "通常アイテム名が重複"):
-                items.main()
+                items.main(root=self.root)
         self.assertEqual(output.read_bytes(), original)
 
     def test_champion_fetch_saves_official_fields_and_normalizes_descriptions(self):
@@ -112,7 +112,7 @@ class DataDragonFixtureTests(PipelineTemporaryFiles):
         with patch.object(champions.urllib.request, "urlopen", side_effect=[
             json_response(["99.1.1"]), json_response({"data": {"Fixture": raw}}),
         ]) as urlopen:
-            champions.fetch_lol_data(patch="16.22.1")
+            champions.fetch_lol_data(patch="16.22.1", root=self.root)
         self.assertEqual(urlopen.call_count, 2)
         version, detail = urlopen.call_args_list
         self.assertTrue(version.args[0].full_url.endswith("/api/versions.json"))
