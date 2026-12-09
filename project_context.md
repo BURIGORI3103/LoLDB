@@ -45,6 +45,7 @@ League of Legends のチャンピオン、アイテム、ロール別ビルド�
 - `add_update.py` からは `build_pwa.py --stage-update <空ディレクトリ> --update-file <更新文> --expected-version <版>` で隔離ビルドします。更新処理は、指定版を確認した成果物一覧 `publication.json` と入力の内容ハッシュ `publication_inputs.json` を受け取って実ディレクトリに反映します。隔離ビルドの ZIP は、既定のアイコンと生成物を収録します。
 - 通常ビルドは正本の読み込みから配置完了までデータ更新・XO 配布と同じロックを使います。ルートと dist の配布物、履歴 JSON、ZIP をまとめて仮生成し、置換途中に失敗したときは旧版へ戻します。プロセスが中断し復旧記録が残った場合は `python merge_data.py --recover` で復元します。XO の配置・コミット・プッシュが中断中の場合は `add_update.py --project LoLDB --resume` で先に再開します。
 - 公開ページ（`index.html`）と履歴 JSON（`data/changelog_history.json`）には、個人名やローカルのパス（`C:\Project`・`C:\Users` 配下）、クラウドストレージの同期構成を載せません。履歴の元（XO の `Update_History.md`・`UPDATE.md`・保存済み JSON）に書かれていても、ビルド時に公開用の文言へ置き換え（個人名は「利用者」）、置き換え後も残っていれば配布物を書き込む前に止めます。個人名などの語そのものは公開リポジトリに書かず、Git 管理外の `private_terms.txt`（1行に1語、`語=置き換え先`）に置きます。隔離ビルドにもこのファイルを渡します。ファイルがない環境ではローカルのパスだけを検査し、その旨を表示します。テスト（`tests/test_review_20261202.py`）は、このファイルの語が追跡ファイルに含まれていないことも確かめます。
+- 2026-12-02 以前のコミットには `private_terms.txt` の語が残っています（Git 履歴だけで、今のファイルと配布物には含まれません）。履歴は書き換えずに受け入れます（2026-12-10 決定）。
 - Service Worker のキャッシュ名（`CORE_CACHE`）は `loldb-core-{latest_version}-{html_hash}` としてビルド時に自動算出され、更新時のキャッシュ残留を防止します。
 - 旧URL（Netlify等）からの移転案内用パッケージとして `dist_old_url_migration/` および `LoLDB_old_url_migration.zip` を管理し、旧URLアクセス者を新URLへ自動誘導します。
 - 配布用ZIP（`LoLDB_dist.zip` 等）はプロジェクト直下（`c:\Project\LoLDB\`）のみで生成・管理し、デスクトップへの自動出力は行いません。
