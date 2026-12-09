@@ -89,6 +89,8 @@ class EnricherPublicationTests(unittest.TestCase):
         self.merged = self.root / "merged_data"
         self.merged.mkdir()
         self.master = self.merged / "all_champions.json"
+        # ビルドの正規化はアイテム図鑑がないと止まるため、合成の図鑑を置く
+        self.write_json(self.merged / "all_items.json", {"1001": {"id": "1001", "name": "ブーツ", "patch": "16.22.1"}})
         self.enterContext(redirect_stdout(io.StringIO()))
         self.enterContext(redirect_stderr(io.StringIO()))
 

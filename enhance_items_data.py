@@ -33,14 +33,15 @@ ENTRY = re.compile(r"^(.+?)\s*[+＋]\s*[0-9]")
 
 
 def analyze_stat_tags(item):
-    """アイテムの stats と、ステータス一覧（stats_summary）の項目名からタグを付ける。
+    """アイテムの stats と、ステータス一覧（stats_list、なければ stats_summary）の項目名からタグを付ける。
 
     説明文の部分一致は使わない（「クールダウン」「移動速度低下」などで誤って付くため）。
-    パッシブ効果だけで得られる値は対象外。
+    パッシブ効果だけで得られる値は対象外。stats_summary は先頭3項目だけの表示用要約なので、
+    stats_list があればそちらの全項目を見る（4項目目以降のスキルヘイストなどを落とさないため）。
     """
     stats = item.get("stats", {}) or {}
     tags = {tag for key, tag in STAT_TAGS.items() if (stats.get(key) or 0) > 0}
-    for part in (item.get("stats_summary", "") or "").split("|"):
+    for part in item.get("stats_list") or (item.get("stats_summary", "") or "").split("|"):
         match = ENTRY.match(part.strip())
         if match and match.group(1) in SUMMARY_TAGS:
             tags.add(SUMMARY_TAGS[match.group(1)])

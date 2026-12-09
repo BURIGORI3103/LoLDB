@@ -57,8 +57,8 @@ League of Legends のチャンピオン、アイテム、ロール別ビルド�
 - `fetch_champions.py`、`process_url_list.py`、`merge_data.py`: データ収集・統合
 - `build_pwa.py`、`sw.js`、`manifest.json`: アプリ生成とオフライン動作
 - `manifest.json` のアイコンは実寸どおりに宣言する（`icon.png` 128×128、`icon-512.png` 512×512）。画面は拡大縮小を禁止しない。
-- アイテムのステータスタグ（`enhance_items_data.py`）は、公式の `stats` とステータス一覧（`stats_summary` の「名前 +値」）の項目名だけから付ける。説明文の部分一致では付けない（パッシブ効果だけで得られる値は対象外）。
-- `build_advanced_champion_data.py` と `enrich_role_builds.py` は確認済み補完の同期だけを行う（本体は `audit_normalization.sync_confirmed_evidence`。アイテム図鑑と補完は1回だけ読む）。
+- アイテムのステータスタグ（`enhance_items_data.py`）は、公式の `stats` とステータス一覧（`stats_list` の全項目。ない場合は `stats_summary`。どちらも「名前 +値」）の項目名だけから付ける。`stats_summary` は先頭3項目だけの表示用要約なので、タグの根拠にしない。説明文の部分一致では付けない（パッシブ効果だけで得られる値は対象外）。
+- `build_advanced_champion_data.py` と `enrich_role_builds.py` は確認済み補完の同期だけを行う（本体は `audit_normalization.sync_confirmed_evidence`。アイテム図鑑と補完は1回だけ読む）。アイテム図鑑（`all_items.json`）がない・空のとき、ビルドのスタート・靴・状況アイテムに図鑑にない ID があるとき、同期で図鑑とチャンピオンのパッチが一致しないときは、欄を黙って削らずに停止する（先に `generate_all_items.py` を実行する）。
 - `UPDATE.md`: 直近の変更要約
 - `XObsidian/Topics/LoLDB/Update_History.md`: 変更履歴
 
@@ -84,4 +84,5 @@ League of Legends のチャンピオン、アイテム、ロール別ビルド�
 
 - `service_worker_template.js` を生成元とし、インストール時はHTTPキャッシュを再利用せず、HTML本文のSHA-256がビルド時の値と一致した場合だけキャッシュとSWを切り替える。
 - オンラインで別ビルドのHTMLを受け取っても、現在の検証済みオフラインキャッシュを上書きしない。オフライン時は現在のコアキャッシュだけを参照する。
+- 保存済みのHTMLがあるときは、ページ取得と検証が4秒以内に終わらなければ保存済みの版を表示し、取得と検証は裏で続ける（電波が弱い場所で白い画面のまま待たせない）。保存済みの版がない初回は取得を待つ。
 - `node tests/test_service_worker.cjs` で旧HTMLの混入拒否、切替順序、切断後の復帰、他アプリのキャッシュ保護を検証する。

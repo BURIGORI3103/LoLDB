@@ -36,6 +36,20 @@ class TagsComeFromStatsOnlyTests(unittest.TestCase):
         self.assertEqual(analyze_stat_tags(item), ["AD", "AH", "MR", "VAMP"])
         self.assertEqual(analyze_stat_tags({"stats_summary": "魔法防御貫通 +12 | 移動速度 +45"}), ["MAGICPEN", "MS"])
 
+    def test_entries_after_the_third_are_tagged(self):
+        # stats_summary は先頭3項目だけの要約。4項目目以降（トリニティ フォースのスキルヘイストなど）も stats_list から付ける
+        item = {"stats": {"FlatPhysicalDamageMod": 36, "PercentAttackSpeedMod": 0.3, "FlatHPPoolMod": 333},
+                "stats_list": ["攻撃力 +36", "攻撃速度 +30%", "体力 +333", "スキルヘイスト +15", "基本体力自動回復 +100%"],
+                "stats_summary": "攻撃力 +36 | 攻撃速度 +30% | 体力 +333"}
+        self.assertEqual(analyze_stat_tags(item), ["AD", "AH", "AS", "HP", "HPREGEN"])
+
+    def test_catalog_tags_cover_every_listed_stat(self):
+        import json
+        catalog = json.loads((Path(__file__).resolve().parents[1] / "merged_data/all_items.json").read_text(encoding="utf-8"))
+        for iid, item in catalog.items():
+            with self.subTest(item=iid):
+                self.assertEqual(item.get("stat_tags"), analyze_stat_tags(item))
+
 
 if __name__ == "__main__":
     unittest.main()

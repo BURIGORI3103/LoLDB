@@ -156,9 +156,24 @@ def load_normalization_inputs(base):
     """normalize_champion に渡すアイテム図鑑と確認済み補完を読む。全チャンピオンの処理では1回だけ呼ぶ。"""
     item_path = base / "merged_data/all_items.json"
     evidence_path = base / "data/role_guidance_evidence.json"
-    items = json.loads(item_path.read_text(encoding="utf-8")) if item_path.exists() else {}
+    # 図鑑がないまま進めると、スタート・靴・状況アイテムの欄が黙って空になるため止める
+    if not item_path.exists():
+        raise ValueError(f"アイテム図鑑がありません。先に generate_all_items.py を実行してください: {item_path}")
+    items = json.loads(item_path.read_text(encoding="utf-8"))
+    if not isinstance(items, dict) or not items:
+        raise ValueError(f"アイテム図鑑が空または形式不正です: {item_path}")
     evidence = json.loads(evidence_path.read_text(encoding="utf-8")) if evidence_path.exists() else []
     return items, evidence
+
+
+def require_matching_item_patch(champions, items):
+    """前のパッチのアイテム図鑑で同期すると新しいアイテムが欄から消えるため、パッチが揃っていなければ止める。"""
+    champion_patches = {champ.get("patch") for champ in champions.values()}
+    item_patches = {item.get("patch") for item in items.values()}
+    if len(champion_patches) != 1 or item_patches != champion_patches:
+        raise ValueError(f"アイテム図鑑のパッチ {sorted(map(str, item_patches))} と"
+                         f"チャンピオンのパッチ {sorted(map(str, champion_patches))} が一致しません。"
+                         "先に generate_all_items.py を実行してください")
 
 
 def normalize_with_evidence(champ, base):
@@ -180,6 +195,7 @@ def sync_confirmed_evidence(base):
     base_revision = revision(master)
     champions = json.loads(master.read_text(encoding="utf-8"))
     items, evidence = load_normalization_inputs(base)
+    require_matching_item_patch(champions, items)
     outputs = []
     for cid in tqdm(champions, desc="確認済み補完の同期"):
         champions[cid] = normalize_champion(champions[cid], items, evidence)
@@ -225,8 +241,12 @@ def normalize_champion(champ, items, evidence=()):
                     if isinstance(old_values, str):
                         old_values = [old_values] if old_values else []
                     values = [{"item_id": names.get(name), "name": name} for name in old_values]
-                bp[field] = [{"item_id": str(it.get("item_id", it.get("id", ""))), "name": items[str(it.get("item_id", it.get("id", "")))]["name"]}
-                             for it in values if str(it.get("item_id", it.get("id", ""))) in items]
+                ids = [str(it.get("item_id", it.get("id", ""))) for it in values]
+                # 図鑑にない ID は捨てずに止める（黙って欄が欠けるのを防ぐ）
+                missing = [iid for iid in ids if iid not in items]
+                if missing:
+                    raise ValueError(f"アイテム図鑑にない ID があります: {result.get('id')} {role or 'primary'} {field} {missing}")
+                bp[field] = [{"item_id": iid, "name": items[iid]["name"]} for iid in ids]
             if result["id"] == "Cassiopeia":
                 bp["boots_items"] = []
                 bp["boots"] = ""

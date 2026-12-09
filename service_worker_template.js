@@ -5,6 +5,8 @@ const HTML_HASH = '__HTML_HASH__';
 // 外部画像（Data Dragon）はパッチごとのキャッシュに分け、新しいパッチの画像を入れたら古いパッチの分を消す
 const IMAGE_CACHE_PREFIX = 'loldb-images-';
 const ASSETS_TO_CACHE = ['./index.html', './manifest.json', './icon.png', './icon-512.png'];
+// 電波が弱いときに画面が出ないまま待たせないよう、保存済みの版があればこの時間で切り替える
+const NAVIGATION_TIMEOUT_MS = 4000;
 
 function imageCacheName(url) {
   const match = /\/cdn\/(\d+\.\d+\.\d+)\//.exec(url.pathname);
@@ -79,7 +81,7 @@ self.addEventListener('fetch', event => {
   if (inScope && (event.request.mode === 'navigate' || url.pathname.endsWith('index.html') || url.pathname.endsWith('/'))) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
-      try {
+      const network = (async () => {
         const response = await fetch(freshUrl(event.request.url), {cache: 'no-store'});
         if (!response.ok) throw new Error('HTML取得失敗');
         // 新版のオンライン表示は許し、別ビルドの内容を現キャッシュへ混入させない。
@@ -88,9 +90,25 @@ self.addEventListener('fetch', event => {
           await cache.put('./', response.clone());
         }
         return response;
+      })();
+      const cached = await cache.match('./index.html') || await cache.match('./');
+      if (!cached) {
+        try {
+          return await network;
+        } catch {
+          return new Response('オフライン用データが未取得です。オンラインで開き直してください。', {status: 503, headers: {'Content-Type':'text/plain; charset=utf-8'}});
+        }
+      }
+      // 時限を過ぎたら保存済みの版を返し、取得と検証は裏で続ける（次に開いたときに反映される）
+      event.waitUntil(network.catch(() => {}));
+      let timer;
+      const timeout = new Promise(resolve => { timer = setTimeout(resolve, NAVIGATION_TIMEOUT_MS, null); });
+      try {
+        return await Promise.race([network, timeout]) || cached;
       } catch {
-        return await cache.match('./index.html') || await cache.match('./')
-          || new Response('オフライン用データが未取得です。オンラインで開き直してください。', {status: 503, headers: {'Content-Type':'text/plain; charset=utf-8'}});
+        return cached;
+      } finally {
+        clearTimeout(timer);
       }
     })());
     return;

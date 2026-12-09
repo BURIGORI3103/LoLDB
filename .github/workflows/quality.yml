@@ -1,7 +1,11 @@
 name: データとPWAの検証
 on:
+  # main へ直接プッシュする運用でも公開前に検証が走るよう、push と手動実行も対象にする
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
