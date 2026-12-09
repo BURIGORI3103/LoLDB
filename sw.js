@@ -1,7 +1,7 @@
-// LoLDBのHTML内容検証付き2層キャッシュ v2.8.19-1f63d8fa
+// LoLDBのHTML内容検証付き2層キャッシュ v2.8.20-1117fffc
 const CACHE_PREFIX = 'loldb-';
-const CORE_CACHE = 'loldb-core-v2.8.19-1f63d8fa';
-const HTML_HASH = '1f63d8fa701b275cc2a0d0345de0e41d61d80f40d46e8cc6094f9420433da92a';
+const CORE_CACHE = 'loldb-core-v2.8.20-1117fffc';
+const HTML_HASH = '1117fffcc7f671e04b30b878295f07fc432e67c1b6fbd7fcf024119bfc9f2397';
 // 外部画像（Data Dragon）はパッチごとのキャッシュに分け、新しいパッチの画像を入れたら古いパッチの分を消す
 const IMAGE_CACHE_PREFIX = 'loldb-images-';
 const ASSETS_TO_CACHE = ['./index.html', './manifest.json', './icon.png', './icon-512.png'];
