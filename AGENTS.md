@@ -46,9 +46,9 @@
    - 単体テスト実行：`python -m unittest discover -s tests`
    - 画面と Service Worker のテスト（Node.js）：`node tests/test_ui_behavior.cjs`、`node tests/test_service_worker.cjs`
 
-## 5. 開発ツールとしてのCodexとスクリプト内部API・推論処理の境界線
+## 5. 開発用AIエージェントとスクリプト内部API・推論処理の境界線
 1. 本プロジェクトのデータ収集・解析・PWA生成スクリプト群、および関連するAI補助処理（Gemini APIの2段構え運用等を使うスクリプトが存在する場合を含む）は意図した設計である。
-2. 開発ツールとしてOpenAI Codex等を使用していても、利用者からの明示的な指示がない限り、既存の外部データ取得ロジックや内部API呼び出しを勝手にOpenAI APIへ書き換えたり削除したりしてはならない。
+2. 開発に Claude Code・Antigravity 等の AI エージェントを使っていても、利用者からの明示的な指示がない限り、既存の外部データ取得ロジックや内部API呼び出しを勝手に他の AI API（OpenAI API・Claude API 等）へ書き換えたり削除したりしてはならない。
 
 ## 6. Obsidian（XO）およびGoogle Driveとの連携情報
 1. **正本仕様書（ローカル）**：`C:\Project\LoLDB\project_context.md`
