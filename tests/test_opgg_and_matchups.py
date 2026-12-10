@@ -112,7 +112,7 @@ class TestLoLDBQuality(unittest.TestCase):
         self.assertIn(expected_ver, rendered_html)
 
         dist_html = (BASE_DIR / "dist" / "index.html").read_text(encoding="utf-8")
-        self.assertIn(f"/ {expected_ver} ℹ️", dist_html)
+        self.assertIn(f"/ {expected_ver}</button>", dist_html)
         self.assertIn(f'<span class="changelog-ver">⚔️ {expected_ver}</span>', dist_html)
 
 

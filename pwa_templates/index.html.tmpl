@@ -1,13 +1,14 @@
 <!DOCTYPE html>
-<html lang="ja" class="dark">
+<html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>LoLDB</title>
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#17202b">
+  <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="全チャンピオンのスキル、推奨ビルド、ルーン、レーン別対面相性を網羅した攻略PWA（コアデータ即時オフライン・画像オンデマンド＆段階キャッシュ対応）">
+  <meta name="description" content="全チャンピオンのルーン、スペル、スキルの上げ順、ビルド、レーン別の対面相性をチャンピオン選択中にすぐ確認できる攻略PWA（オフライン対応）">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="manifest" href="manifest.json">
@@ -16,147 +17,160 @@ __STYLES__
   </style>
 </head>
 <body>
-  <header>
-    <div class="header-container">
-      <div class="header-top">
-        <div class="logo-area">
-          <span class="logo-badge">PWA</span>
-          <span class="app-title">LoLDB</span>
-          <span class="patch-badge" id="patchBadge" title="タップして更新履歴を表示">Patch __SHORT_PATCH__ / __LATEST_VERSION__ ℹ️</span>
-        </div>
-      </div>
-      <nav class="main-nav">
-        <button class="nav-tab active" data-tab="champions">👑 チャンピオン</button>
-        <button class="nav-tab" data-tab="items">🛡️ アイテム図鑑</button>
-        <button class="nav-tab" data-tab="picks">📋 ピック早見表</button>
+  <header class="app-bar">
+    <div class="app-bar-inner">
+      <h1 class="brand">LoLDB</h1>
+      <nav class="main-nav" aria-label="画面の切り替え">
+        <button type="button" class="nav-tab active" data-tab="champions" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>
+          <span>チャンピオン</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="items" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M12 8v8M8.5 10l3.5-2 3.5 2"/></svg>
+          <span>アイテム</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="picks" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h3M4 12h3M4 18h3M10 6h10M10 12h10M10 18h10"/></svg>
+          <span>ピック表</span>
+        </button>
       </nav>
-      <div class="controls" id="champControls">
-        <input type="text" id="searchInput" class="search-input" placeholder="チャンピオン名・英語名・ひらがなで検索..." autocomplete="off">
-        <div class="role-tabs">
-          <button class="role-btn active" data-role="ALL">ALL</button>
-          <button class="role-btn" data-role="TOP">TOP</button>
-          <button class="role-btn" data-role="JUG">JUG</button>
-          <button class="role-btn" data-role="MID">MID</button>
-          <button class="role-btn" data-role="ADC">ADC</button>
-          <button class="role-btn" data-role="SUP">SUP</button>
-        </div>
-        <!-- 複合絞り込みフィルターバー (AA近接/遠隔・AD/AP/タンク・特性) -->
-        <div class="filter-chips-bar" id="champFilterBar">
-          <div class="filter-group">
-            <span class="filter-label">通常攻撃:</span>
-            <button class="chip-btn active" data-filter="attack" data-val="ALL">すべて</button>
-            <button class="chip-btn" data-filter="attack" data-val="MELEE">🗡️ 近接</button>
-            <button class="chip-btn" data-filter="attack" data-val="RANGED">🏹 遠隔</button>
-            <button class="chip-btn" data-filter="attack" data-val="HYBRID">🔄 両用</button>
-          </div>
-          <div class="filter-group">
-            <span class="filter-label">属性:</span>
-            <button class="chip-btn active" data-filter="damage" data-val="ALL">すべて</button>
-            <button class="chip-btn" data-filter="damage" data-val="AD">⚔️ AD</button>
-            <button class="chip-btn" data-filter="damage" data-val="AP">🔮 AP</button>
-            <button class="chip-btn" data-filter="damage" data-val="TANK">🛡️ タンク</button>
-          </div>
-          <div class="filter-group">
-            <span class="filter-label">特性:</span>
-            <button class="chip-btn toggle-chip" data-filter="trait" data-val="SUSTAIN" title="高サステイン・回復持ち">🩸 サステイン</button>
-            <button class="chip-btn toggle-chip" data-filter="trait" data-val="DUAL" title="AD/AP両型対応ビルド">⚡ 両型あり</button>
-          </div>
-          <button class="chip-reset-btn" id="chipResetBtn" title="追加フィルターをリセット">リセット</button>
-        </div>
-      </div>
+      <button type="button" class="patch-badge" id="patchBadge" title="更新履歴を開く">Patch __SHORT_PATCH__ / __LATEST_VERSION__</button>
     </div>
   </header>
 
   <main>
-    <!-- チャンピオン一覧ビュー -->
-    <div id="viewChampions">
-      <div class="count-status" id="countStatus">表示中: 0 体</div>
-      <div class="grid-container" id="champGrid"></div>
-    </div>
-
-    <!-- アイテム図鑑ビュー (Phase 2 の機能拡張) -->
-    <div id="viewItems" style="display: none;">
-      <div class="item-controls">
-        <div class="item-controls-row">
-          <input type="text" id="itemSearchInput" class="item-search-input" placeholder="アイテム名・通称・ひらがな（例: bc, 帽子, ドラン, 時計）で検索..." autocomplete="off">
-          <select id="itemSortSelect" class="item-sort-select">
-            <option value="price_desc">価格が高い順</option>
-            <option value="price_asc">価格が安い順</option>
-            <option value="name_asc">名前順</option>
-          </select>
+    <!-- チャンピオン一覧 -->
+    <section id="viewChampions" class="view" aria-label="チャンピオン一覧">
+      <div class="toolbar" id="champControls">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+          <input type="search" id="searchInput" class="search-input" placeholder="名前で探す（ひらがな・英語も可）" aria-label="チャンピオンを名前で探す" autocomplete="off" enterkeyhint="go">
         </div>
-        <div class="item-category-tabs">
-          <button class="item-cat-btn active" data-cat="ALL">ALL</button>
-          <button class="item-cat-btn" data-cat="STARTUP">スタートアップ</button>
-          <button class="item-cat-btn" data-cat="AD">攻撃力(AD)</button>
-          <button class="item-cat-btn" data-cat="AP">魔力(AP)</button>
-          <button class="item-cat-btn" data-cat="TANK">防具・タンク</button>
-          <button class="item-cat-btn" data-cat="BOOTS">靴</button>
-          <button class="item-cat-btn" data-cat="SUPPORT">サポート</button>
-          <button class="item-cat-btn" data-cat="CONSUMABLE">消耗品/その他</button>
+        <div class="toolbar-row">
+          <div class="role-tabs" role="group" aria-label="ロールで絞り込む">
+            <button type="button" class="role-btn active" data-role="ALL" aria-pressed="true">全</button>
+            <button type="button" class="role-btn" data-role="TOP" aria-pressed="false">TOP</button>
+            <button type="button" class="role-btn" data-role="JUG" aria-pressed="false">JG</button>
+            <button type="button" class="role-btn" data-role="MID" aria-pressed="false">MID</button>
+            <button type="button" class="role-btn" data-role="ADC" aria-pressed="false">ADC</button>
+            <button type="button" class="role-btn" data-role="SUP" aria-pressed="false">SUP</button>
+          </div>
+          <button type="button" class="filter-toggle" id="champFilterToggle" aria-expanded="false" aria-controls="champFilterBar">条件<span class="filter-count" id="champFilterCount" hidden></span></button>
+        </div>
+        <div class="filter-panel" id="champFilterBar" hidden>
+          <div class="filter-group" role="group" aria-label="通常攻撃">
+            <span class="filter-label">通常攻撃</span>
+            <button type="button" class="chip-btn active" data-filter="attack" data-val="ALL">指定なし</button>
+            <button type="button" class="chip-btn" data-filter="attack" data-val="MELEE">近接</button>
+            <button type="button" class="chip-btn" data-filter="attack" data-val="RANGED">遠隔</button>
+            <button type="button" class="chip-btn" data-filter="attack" data-val="HYBRID">切り替え</button>
+          </div>
+          <div class="filter-group" role="group" aria-label="主なダメージ">
+            <span class="filter-label">ダメージ</span>
+            <button type="button" class="chip-btn active" data-filter="damage" data-val="ALL">指定なし</button>
+            <button type="button" class="chip-btn" data-filter="damage" data-val="AD">物理（AD）</button>
+            <button type="button" class="chip-btn" data-filter="damage" data-val="AP">魔法（AP）</button>
+            <button type="button" class="chip-btn" data-filter="damage" data-val="TANK">タンク</button>
+          </div>
+          <div class="filter-group" role="group" aria-label="特性">
+            <span class="filter-label">特性</span>
+            <button type="button" class="chip-btn toggle-chip" data-filter="trait" data-val="SUSTAIN" aria-pressed="false">回復・シールド持ち</button>
+            <button type="button" class="chip-btn toggle-chip" data-filter="trait" data-val="DUAL" aria-pressed="false">AD/AP両方のビルドあり</button>
+          </div>
+          <button type="button" class="text-btn" id="chipResetBtn">条件を解除</button>
         </div>
       </div>
+      <div class="recent-strip" id="recentStrip" hidden>
+        <span class="recent-label">最近見た</span>
+        <div class="recent-list" id="recentList"></div>
+      </div>
+      <p class="count-status" id="countStatus" aria-live="polite">表示中: 0 体</p>
+      <div class="champ-grid" id="champGrid"></div>
+    </section>
 
-      <!-- 2カラム構成: 左側ステータスフィルター + 右側アイテム一覧 -->
-      <div class="items-layout-container">
-        <aside class="item-stats-sidebar" id="itemStatsSidebar">
-          <div class="stats-sidebar-header">
-            <div class="stats-sidebar-title">
-              <span>ステータス絞り込み</span>
-              <span id="activeStatBadge" class="stat-count-pill" style="display:none;">0</span>
-            </div>
-            <button id="clearStatFiltersBtn" class="stat-clear-btn" type="button" title="全ステータスフィルターをクリア">全解除</button>
-          </div>
-          <div class="stats-filter-list">
-            <label class="stat-chk-item"><input type="checkbox" value="AD" class="stat-filter-chk"><span>攻撃力 (AD)</span></label>
-            <label class="stat-chk-item"><input type="checkbox" value="AP" class="stat-filter-chk"><span>魔力 (AP)</span></label>
-            <label class="stat-chk-item"><input type="checkbox" value="AS" class="stat-filter-chk"><span>攻撃速度 (AS)</span></label>
-            <label class="stat-chk-item"><input type="checkbox" value="AR" class="stat-filter-chk"><span>物理防御 (AR)</span></label>
-            <label class="stat-chk-item"><input type="checkbox" value="MR" class="stat-filter-chk"><span>魔法防御 (MR)</span></label>
-            <label class="stat-chk-item"><input type="checkbox" value="HP" class="stat-filter-chk"><span>体力 (HP)</span></label>
-            <label class="stat-chk-item"><input type="checkbox" value="AH" class="stat-filter-chk"><span>スキルヘイスト</span></label>
+    <!-- アイテム図鑑 -->
+    <section id="viewItems" class="view" aria-label="アイテム図鑑" hidden>
+      <div class="toolbar">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+          <input type="search" id="itemSearchInput" class="search-input" placeholder="名前・通称で探す（例: BC, 帽子, ドラン）" aria-label="アイテムを名前・通称で探す" autocomplete="off">
+        </div>
+        <div class="scroll-chips item-category-tabs" role="group" aria-label="種類で絞り込む">
+          <button type="button" class="item-cat-btn active" data-cat="ALL" aria-pressed="true">すべて</button>
+          <button type="button" class="item-cat-btn" data-cat="AD" aria-pressed="false">物理</button>
+          <button type="button" class="item-cat-btn" data-cat="AP" aria-pressed="false">魔法</button>
+          <button type="button" class="item-cat-btn" data-cat="TANK" aria-pressed="false">防御</button>
+          <button type="button" class="item-cat-btn" data-cat="BOOTS" aria-pressed="false">靴</button>
+          <button type="button" class="item-cat-btn" data-cat="STARTUP" aria-pressed="false">序盤</button>
+          <button type="button" class="item-cat-btn" data-cat="SUPPORT" aria-pressed="false">サポート</button>
+          <button type="button" class="item-cat-btn" data-cat="CONSUMABLE" aria-pressed="false">消耗品ほか</button>
+        </div>
+        <div class="toolbar-row">
+          <button type="button" class="filter-toggle" id="itemStatToggle" aria-expanded="false" aria-controls="itemStatsSidebar">ステータス<span class="filter-count" id="activeStatBadge" hidden>0</span></button>
+          <label class="sort-wrap"><span class="visually-hidden">並び順</span>
+            <select id="itemSortSelect" class="item-sort-select">
+              <option value="price_desc">高い順</option>
+              <option value="price_asc">安い順</option>
+              <option value="name_asc">名前順</option>
+            </select>
+          </label>
+        </div>
+        <div class="filter-panel" id="itemStatsSidebar" hidden>
+          <p class="filter-note">選んだステータスをすべて持つアイテムに絞り込みます。</p>
+          <div class="stat-chip-list">
+            <label class="stat-chk-item"><input type="checkbox" value="AD" class="stat-filter-chk"><span>攻撃力</span></label>
+            <label class="stat-chk-item"><input type="checkbox" value="AP" class="stat-filter-chk"><span>魔力</span></label>
+            <label class="stat-chk-item"><input type="checkbox" value="AS" class="stat-filter-chk"><span>攻撃速度</span></label>
             <label class="stat-chk-item"><input type="checkbox" value="CRIT" class="stat-filter-chk"><span>クリティカル</span></label>
-            <label class="stat-chk-item"><input type="checkbox" value="MS" class="stat-filter-chk"><span>移動速度 (MS)</span></label>
-            <label class="stat-chk-item"><input type="checkbox" value="LETHALITY" class="stat-filter-chk"><span>脅威 (Lethality)</span></label>
-            <label class="stat-chk-item"><input type="checkbox" value="MAGICPEN" class="stat-filter-chk"><span>魔防貫通</span></label>
-            <label class="stat-chk-item"><input type="checkbox" value="VAMP" class="stat-filter-chk"><span>吸血/ヴァンプ</span></label>
-            <label class="stat-chk-item"><input type="checkbox" value="MANA" class="stat-filter-chk"><span>マナ (Mana)</span></label>
+            <label class="stat-chk-item"><input type="checkbox" value="LETHALITY" class="stat-filter-chk"><span>脅威</span></label>
+            <label class="stat-chk-item"><input type="checkbox" value="MAGICPEN" class="stat-filter-chk"><span>魔法防御貫通</span></label>
+            <label class="stat-chk-item"><input type="checkbox" value="AH" class="stat-filter-chk"><span>スキルヘイスト</span></label>
+            <label class="stat-chk-item"><input type="checkbox" value="HP" class="stat-filter-chk"><span>体力</span></label>
+            <label class="stat-chk-item"><input type="checkbox" value="AR" class="stat-filter-chk"><span>物理防御</span></label>
+            <label class="stat-chk-item"><input type="checkbox" value="MR" class="stat-filter-chk"><span>魔法防御</span></label>
+            <label class="stat-chk-item"><input type="checkbox" value="VAMP" class="stat-filter-chk"><span>吸血</span></label>
             <label class="stat-chk-item"><input type="checkbox" value="HPREGEN" class="stat-filter-chk"><span>体力自動回復</span></label>
+            <label class="stat-chk-item"><input type="checkbox" value="MANA" class="stat-filter-chk"><span>マナ</span></label>
+            <label class="stat-chk-item"><input type="checkbox" value="MS" class="stat-filter-chk"><span>移動速度</span></label>
           </div>
-        </aside>
-
-        <div class="items-main-area">
-          <div class="count-status" id="itemCountStatus">表示中: 0 個</div>
-          <div class="items-grid" id="itemsGrid"></div>
+          <button type="button" class="text-btn" id="clearStatFiltersBtn">ステータスの指定を解除</button>
         </div>
       </div>
-    </div>
+      <p class="count-status" id="itemCountStatus" aria-live="polite">表示中: 0 個</p>
+      <div class="item-list" id="itemsGrid"></div>
+    </section>
 
-    <div id="viewPicks" style="display: none;">
-      <section class="pick-guide">
-        <h2>ピック早見表</h2>
-        <p>ガレンの習熟度を優先。相性が僅差ならガレン、APが必要ならモルデカイザーも検討。</p>
-        <p>パッチ26.21を基準にした実戦用の暫定判断です。勝率を検証した統計表ではありません。相手チームにAPが多い場合はマルファイトを再検討してください。</p>
-        <input id="pickSearch" class="search-input" type="search" placeholder="相手チャンピオン名で検索" aria-label="相手チャンピオン名で検索">
-        <div class="pick-filters" aria-label="推奨チャンピオンで絞り込み">
+    <!-- ピック早見表 -->
+    <section id="viewPicks" class="view" aria-label="ピック早見表" hidden>
+      <div class="toolbar">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+          <input id="pickSearch" class="search-input" type="search" placeholder="相手のチャンピオンで探す" aria-label="相手のチャンピオンで探す" autocomplete="off">
+        </div>
+        <div class="scroll-chips pick-filters" role="group" aria-label="出すチャンピオンで絞り込む">
           <button type="button" class="active" data-pick="すべて" aria-pressed="true">すべて</button><button type="button" data-pick="ガレン" aria-pressed="false">ガレン</button><button type="button" data-pick="モルデカイザー" aria-pressed="false">モルデカイザー</button><button type="button" data-pick="マルファイト" aria-pressed="false">マルファイト</button>
         </div>
-        <p id="pickCount" aria-live="polite"></p><div id="pickList" class="pick-list"></div>
-        <h3>先出し・BANの目安</h3>
-        <p>先出しはガレン。味方がAD過多ならモルデカイザーも候補。ガレンのBANはダリウスかカミール、モルデカイザーのBANはオラフかグウェンを検討。</p>
-        <p>相手がモルデカイザーならガレンを選択。イラオイとケイルへの後出しはモルデカイザーを選択します。</p>
-      </section>
-    </div>
+      </div>
+      <div class="pick-guide">
+        <p class="pick-lead">相手のTOPに対して出すチャンピオン。僅差ならガレン、APが欲しいならモルデカイザー。</p>
+        <p class="count-status" id="pickCount" aria-live="polite"></p>
+        <div id="pickList" class="pick-list"></div>
+        <details class="pick-notes">
+          <summary>先出しとBANの目安</summary>
+          <p>先出しはガレン。味方がADに偏っているならモルデカイザーも候補。ガレンのときのBANはダリウスかカミール、モルデカイザーのときはオラフかグウェン。</p>
+          <p>相手がモルデカイザーならガレン、イラオイとケイルにはモルデカイザーを出します。</p>
+          <p>パッチ26.21を基準にした実戦用の暫定判断で、勝率を検証した統計表ではありません。相手チームにAPが多いときはマルファイトを見直してください。</p>
+        </details>
+      </div>
+    </section>
   </main>
 
-  <!-- アップデート履歴（リリースノート）モーダル -->
+  <!-- 更新履歴 -->
   <div class="modal-overlay" id="changelogModal" role="dialog" aria-modal="false" aria-hidden="true" aria-labelledby="changelogHeading" tabindex="-1">
-    <div class="modal-content" style="max-width: 650px;">
+    <div class="modal-content modal-narrow">
       <div class="modal-header">
-        <div class="modal-title-wrap">
-          <h2 id="changelogHeading" style="font-size: 17px; font-weight: 800; color: #fff;">📜 LoLDB アップデート履歴</h2>
-        </div>
-        <button class="modal-close-btn" aria-label="閉じる" id="changelogCloseBtn">&times;</button>
+        <h2 id="changelogHeading" class="modal-heading">更新履歴</h2>
+        <button type="button" class="modal-close-btn" aria-label="閉じる" id="changelogCloseBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
       <div class="modal-body">
         <div class="changelog-list">
@@ -166,58 +180,54 @@ __CHANGELOG_ITEMS_HTML__
     </div>
   </div>
 
-  <!-- 詳細モーダル -->
+  <!-- チャンピオン詳細 -->
   <div class="modal-overlay" id="detailModal" role="dialog" aria-modal="false" aria-hidden="true" aria-labelledby="modalChampName" tabindex="-1">
-    <div class="modal-content">
-      <div class="modal-header">
-        <div class="modal-title-wrap">
-          <h2 id="modalChampName" style="font-size: 18px; font-weight: 800;">チャンピオン名</h2>
-          <span id="modalChampTitle" style="font-size: 12px; color: var(--text-muted);">二つ名</span>
+    <div class="modal-content detail-sheet">
+      <div class="detail-head">
+        <img id="modalChampImg" class="detail-portrait" src="icon.png" alt="" width="64" height="64">
+        <div class="detail-id">
+          <h2 id="modalChampName" class="detail-name">チャンピオン名</h2>
+          <p id="modalChampTitle" class="detail-title">二つ名</p>
+          <p id="modalChampTags" class="detail-tags"></p>
         </div>
-        <button class="modal-close-btn" aria-label="閉じる" id="modalCloseBtn">&times;</button>
+        <button type="button" class="modal-close-btn" aria-label="閉じる" id="modalCloseBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
       <div class="modal-body" id="modalBody"></div>
     </div>
   </div>
 
-  <!-- アイテム詳細モーダル -->
-  <div class="modal-overlay" id="itemDetailModal" role="dialog" aria-modal="false" aria-hidden="true" aria-labelledby="itemDetailName" tabindex="-1" style="z-index: 120;">
-    <div class="modal-content" style="max-width: 620px;">
+  <!-- アイテム詳細 -->
+  <div class="modal-overlay modal-stacked" id="itemDetailModal" role="dialog" aria-modal="false" aria-hidden="true" aria-labelledby="itemDetailName" tabindex="-1">
+    <div class="modal-content modal-narrow">
       <div class="modal-header">
         <div class="item-detail-header-wrap">
-          <img id="itemDetailIcon" class="item-detail-big-icon" src="" alt="" onerror="this.style.display='none';">
+          <img id="itemDetailIcon" class="item-detail-big-icon" src="icon.png" alt="" width="52" height="52" onerror="this.style.display='none';">
           <div>
-            <h2 id="itemDetailName" style="font-size: 17px; font-weight: 800; color: #fff;">アイテム名</h2>
-            <div id="itemDetailPrices" style="margin-top: 4px;"></div>
+            <h2 id="itemDetailName" class="modal-heading">アイテム名</h2>
+            <div id="itemDetailPrices" class="item-detail-prices"></div>
           </div>
         </div>
-        <button class="modal-close-btn" aria-label="閉じる" id="itemDetailCloseBtn">&times;</button>
+        <button type="button" class="modal-close-btn" aria-label="閉じる" id="itemDetailCloseBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
       <div class="modal-body" id="itemDetailBody">
-        <!-- 基本ステータス -->
-        <div class="detail-section" id="itemDetailStatsSec">
-          <div class="detail-heading">📊 基本ステータス</div>
-          <div id="itemDetailStatsText" style="font-size: 13px; color: #e2e8f0; line-height: 1.6; font-weight: 600;"></div>
-        </div>
-        <!-- レシピツリー (ゲーム内ショップ風: ステータス直後に大きく配置) -->
-        <div class="detail-section" id="itemDetailRecipeSec">
-          <div class="detail-heading">🔨 合成ツリー (素材 ＆ 派生先)</div>
-          <div class="recipe-tree-wrap">
-            <div id="itemRecipeFromBox" style="margin-bottom: 12px;">
-              <div class="recipe-section-title">🔽 合成素材アイテム (Builds From):</div>
-              <div id="itemRecipeFromList" class="recipe-grid"></div>
-            </div>
-            <div id="itemRecipeIntoBox">
-              <div class="recipe-section-title">🔼 派生先上位アイテム (Builds Into):</div>
-              <div id="itemRecipeIntoList" class="recipe-grid"></div>
-            </div>
+        <section class="sheet-section" id="itemDetailStatsSec">
+          <h3 class="sheet-heading">ステータス</h3>
+          <div id="itemDetailStatsText" class="stat-badge-list"></div>
+        </section>
+        <section class="sheet-section" id="itemDetailDescSec">
+          <h3 class="sheet-heading">効果</h3>
+          <div id="itemDetailDescText" class="item-desc-text"></div>
+        </section>
+        <section class="sheet-section" id="itemDetailRecipeSec">
+          <div id="itemRecipeFromBox">
+            <h3 class="sheet-heading">素材</h3>
+            <div id="itemRecipeFromList" class="recipe-grid"></div>
           </div>
-        </div>
-        <!-- 効果説明 -->
-        <div class="detail-section" id="itemDetailDescSec">
-          <div class="detail-heading">✨ 特殊効果（パッシブ / アクティブ）</div>
-          <div id="itemDetailDescText" style="font-size: 12.5px; color: #cbd5e1; line-height: 1.6; white-space: pre-line;"></div>
-        </div>
+          <div id="itemRecipeIntoBox">
+            <h3 class="sheet-heading">完成先</h3>
+            <div id="itemRecipeIntoList" class="recipe-grid"></div>
+          </div>
+        </section>
       </div>
     </div>
   </div>
