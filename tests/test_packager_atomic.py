@@ -73,6 +73,8 @@ class PackagerAtomicTests(unittest.TestCase):
                 self.build("<p>新版</p>\n", "v2.0.0")
         self.assertEqual(self.snapshot(), before)
 
+    # Linux や macOS ではフォルダから実行権限まで外れて中に入れなくなり、Windows の読み取り専用属性を再現できない。
+    @unittest.skipUnless(os.name == "nt", "Windows の読み取り専用属性を再現するテスト")
     def test_read_only_journal_is_removed_after_publication(self):
         # Google ドライブ同期で、作業中の復旧記録フォルダに読み取り専用属性が付いた状態を再現する。
         self.build("<p>旧版</p>\n")
